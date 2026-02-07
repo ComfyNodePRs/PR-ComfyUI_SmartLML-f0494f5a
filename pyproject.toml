@@ -12,4 +12,4 @@ Repository = "https://github.com/r-vage/ComfyUI_SmartLML"
 [tool.comfy]
 PublisherId = "rvage"
 DisplayName = "ComfyUI SmartLML"
-Icon = ""
+Icon = "https://raw.githubusercontent.com/r-vage/ComfyUI_Eclipse/refs/heads/main/Readme/icon_eclipse.png"
