@@ -1,0 +1,19 @@
+{
+  "model_family": "Qwen",
+  "model_type": "qwenvl",
+  "loading_method": "Transformers",
+  "repo_id": "Qwen/Qwen3-VL-4B-Instruct",
+  "local_path": "",
+  "ollama_model": "",
+  "model_source": "",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "auto",
+  "attention_mode": "auto",
+  "context_size": 8192,
+  "max_tokens": 1024,
+  "quantized": false,
+  "default_task": "Detailed Description",
+  "default_text_input": "",
+  "has_vision": true
+}

@@ -1,0 +1,15 @@
+[project]
+name = "ComfyUI_SmartLML"
+description = "Smart Language Model Loader v2 for ComfyUI — unified vision-language AI with QwenVL, Mistral, Florence-2 via Transformers, Docker (vLLM/SGLang/Ollama/llama.cpp), and GGUF backends."
+version = "2.0.0"
+license = {file = "LICENSE"}
+dependencies = ["torch", "numpy", "Pillow", "psutil", "requests", "PyYAML", "aiohttp", "transformers", "huggingface_hub", "accelerate", "bitsandbytes", "openai"]
+
+[project.urls]
+Repository = "https://github.com/r-vage/ComfyUI_SmartLML"
+#  Used by Comfy Registry https://comfyregistry.org
+
+[tool.comfy]
+PublisherId = "rvage"
+DisplayName = "ComfyUI SmartLML"
+Icon = ""

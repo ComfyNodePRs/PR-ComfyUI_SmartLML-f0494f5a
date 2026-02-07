@@ -1,0 +1,19 @@
+{
+  "model_family": "Mistral",
+  "model_type": "mistral3",
+  "loading_method": "Transformers",
+  "repo_id": "huihui-ai/Huihui-Ministral-3-3B-Instruct-2512-abliterated",
+  "local_path": "",
+  "ollama_model": "",
+  "model_source": "",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "bf16",
+  "attention_mode": "sdpa",
+  "context_size": 8192,
+  "max_tokens": 1024,
+  "quantized": false,
+  "default_task": "Ultra Detailed Description",
+  "default_text_input": "",
+  "has_vision": true
+}

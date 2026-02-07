@@ -1,0 +1,20 @@
+{
+  "model_family": "LLaVA",
+  "model_type": "llava",
+  "loading_method": "Ollama (Docker)",
+  "repo_id": "",
+  "local_path": "",
+  "ollama_model": "bakllava:7b",
+  "model_source": "ollama",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "auto",
+  "attention_mode": "auto",
+  "context_size": 4096,
+  "max_tokens": 1024,
+  "quantized": true,
+  "default_task": "Detailed Description",
+  "default_text_input": "",
+  "has_vision": true,
+  "_notes": "BakLLaVA 7B from Ollama registry. Multimodal model based on Mistral 7B with LLaVA architecture. Auto-downloads when first used."
+}

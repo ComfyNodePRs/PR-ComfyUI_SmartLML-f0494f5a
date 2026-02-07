@@ -1,0 +1,19 @@
+{
+  "model_family": "Florence",
+  "model_type": "florence2",
+  "loading_method": "Transformers",
+  "repo_id": "HuggingFaceM4/Florence-2-DocVQA",
+  "local_path": "",
+  "ollama_model": "",
+  "model_source": "",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "auto",
+  "attention_mode": "auto",
+  "context_size": 8192,
+  "max_tokens": 1024,
+  "quantized": false,
+  "default_task": "ocr",
+  "default_text_input": "",
+  "has_vision": true
+}
