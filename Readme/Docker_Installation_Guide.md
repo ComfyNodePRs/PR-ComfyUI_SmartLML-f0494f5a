@@ -785,5 +785,5 @@ deactivate
 
 ---
 
-*Guide created for ComfyUI Eclipse - Smart Language Model Loader v2*
-*Last updated: December 2025*
+*Guide created for ComfyUI SmartLML*
+*Last updated: February 2026*

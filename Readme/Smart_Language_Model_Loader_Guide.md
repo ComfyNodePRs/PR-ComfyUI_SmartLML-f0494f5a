@@ -1,6 +1,6 @@
-# Smart Language Model Loader v2 Guide
+# Smart Language Model Loader Guide
 
-A comprehensive guide to the **Smart Language Model Loader v2** node for ComfyUI Eclipse.
+A comprehensive guide to the **Smart Language Model Loader** node for ComfyUI Eclipse.
 
 ---
 
@@ -38,7 +38,7 @@ A comprehensive guide to the **Smart Language Model Loader v2** node for ComfyUI
 
 ## Overview
 
-The **Smart Language Model Loader v2** is a unified node for loading and running vision-language and text-only language models in ComfyUI. It uses a **template-first workflow** where selecting a template auto-configures all settings, making it easy to switch between models.
+The **Smart Language Model Loader** is a unified node for loading and running vision-language and text-only language models in ComfyUI. It uses a **template-first workflow** where selecting a template auto-configures all settings, making it easy to switch between models.
 
 ### What Can This Node Do?
 
@@ -720,7 +720,7 @@ Docker backends are configured in `docker_config.json`:
 
 ### Example 1: Image Description with Qwen (Transformers)
 
-1. Add **Smart Language Model Loader v2 [Eclipse]** node
+1. Add **Smart Language Model Loader [Eclipse]** node
 2. Connect an image to `images` input
 3. Set:
    - `template_name`: "Qwen2.5-VL-7B-Instruct"
@@ -1044,3 +1044,8 @@ Connect the **LM Advanced Pipe [Eclipse]** node to `pipe_opt` for fine-tuned con
 | `templates/smartlm_templates/*.json` | Model templates |
 | `templates/config/smartlm_advanced_defaults.json` | Default advanced parameters per family |
 | `templates/config/smartlm_prompt_defaults.json` | Task lists and system prompts |
+
+---
+
+*Guide created for ComfyUI SmartLML*
+*Last updated: February 2026*

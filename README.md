@@ -1,6 +1,6 @@
 # ComfyUI_SmartLML
 
-Smart Language Model Loader v2 for ComfyUI — unified vision-language AI with QwenVL, Mistral, Florence-2 via Transformers, Docker (vLLM/SGLang/Ollama/llama.cpp), and GGUF backends.
+Smart Language Model Loader for ComfyUI — unified vision-language AI with QwenVL, Mistral, Florence-2 via Transformers, Docker (vLLM/SGLang/Ollama/llama.cpp), and GGUF backends.
 
 ## Features
 
@@ -12,7 +12,7 @@ Smart Language Model Loader v2 for ComfyUI — unified vision-language AI with Q
 
 ## Documentation
 
-- **[Smart Language Model Loader v2 Guide](Readme/Smart_Language_Model_Loader_v2_Guide.md)** - Complete guide for the unified vision-language and LLM loader
+- **[Smart Language Model Loader Guide](Readme/Smart_Language_Model_Loader_Guide.md)** - Complete guide for the unified vision-language and LLM loader
 - **[Docker Installation Guide](Readme/Docker_Installation_Guide.md)** - WSL2 and Docker setup for Windows, including NVIDIA GPU configuration
 - **[Model Repository Reference](Readme/Model_Repos_Reference.md)** - HuggingFace repository URLs for all supported models
 
@@ -20,7 +20,7 @@ Smart Language Model Loader v2 for ComfyUI — unified vision-language AI with Q
 
 | Node | Description |
 |------|-------------|
-| **Smart Language Model Loader v2** | Main node for loading and running vision-language and LLM models |
+| **Smart Language Model Loader** | Main node for loading and running vision-language and LLM models |
 | **Pipe Out LM Advanced Options** | Configure advanced parameters (temperature, top_p, sampling) |
 
 ## Backends

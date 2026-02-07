@@ -122,15 +122,7 @@ VRAM Full: 1.5 GB
   - Florence-2 supports image only (no video)
   - LLM is text-only (no vision)
 
-## Testing Checklist
+---
 
-- [ ] QwenVL Transformers (standard)
-- [ ] QwenVL Transformers (pre-quantized FP8)
-- [ ] QwenVL GGUF (with mmproj)
-- [ ] Florence-2 Base
-- [ ] Florence-2 Large
-- [ ] Florence-2 specialized (DocVQA, PromptGen)
-- [ ] Text-only LLM (GGUF)
-- [ ] Local model selection (from models/LLM folder)
-- [ ] Template auto-save functionality
-- [ ] Runtime quantization (4bit/8bit on non-quantized models)
+*Guide created for ComfyUI SmartLML*
+*Last updated: February 2026*
