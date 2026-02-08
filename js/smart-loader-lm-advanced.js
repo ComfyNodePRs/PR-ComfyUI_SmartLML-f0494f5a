@@ -1,4 +1,4 @@
-import { app } from "../../scripts/app.js";
+import { app } from './comfy/index.js';
 import {
     debounce,
     isNodeVisible,
