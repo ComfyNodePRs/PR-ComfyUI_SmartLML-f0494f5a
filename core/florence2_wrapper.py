@@ -46,11 +46,19 @@ Florence2Processor: Optional[Any] = None
 
 # Try to import custom Florence-2 implementation
 try:
-    # Path: core/florence2_wrapper.py -> ComfyUI_Eclipse -> custom_nodes
+    # Path: core/florence2_wrapper.py -> ComfyUI_SmartLML -> custom_nodes
     custom_nodes_path = Path(__file__).parent.parent.parent
-    florence_path = custom_nodes_path / "comfyui-florence2"
     
-    if florence_path.exists():
+    # Case-insensitive search for florence2 extension directory
+    # Common names: comfyui-florence2, ComfyUI-Florence2, ComfyUI-florence2
+    florence_path = None
+    if custom_nodes_path.exists():
+        for item in custom_nodes_path.iterdir():
+            if item.is_dir() and item.name.lower() == "comfyui-florence2":
+                florence_path = item
+                break
+    
+    if florence_path is not None:
         log.debug(_LOG_PREFIX, "Attempting to import custom Florence-2 classes...")
         
         import importlib.util
@@ -285,12 +293,27 @@ def load_florence2_model(model_path: str, **load_kwargs) -> Any:
                     raise
         
         # Load with requested attention mode (or fallback to sdpa)
-        model = AutoModelForCausalLM.from_pretrained(
-            model_path,
-            trust_remote_code=True,
-            local_files_only=is_local,  # Prevent online lookup for local models
-            **load_kwargs
-        )
+        try:
+            model = AutoModelForCausalLM.from_pretrained(
+                model_path,
+                trust_remote_code=True,
+                local_files_only=is_local,  # Prevent online lookup for local models
+                **load_kwargs
+            )
+        except AttributeError as e:
+            if '_supports_sdpa' in str(e):
+                # Cached Florence-2 model code lacks _supports_sdpa attribute needed by
+                # newer transformers. Fall back to eager attention which doesn't check it.
+                log.warning(_LOG_PREFIX, f"Model lacks SDPA support attribute, falling back to eager attention")
+                load_kwargs['attn_implementation'] = 'eager'
+                model = AutoModelForCausalLM.from_pretrained(
+                    model_path,
+                    trust_remote_code=True,
+                    local_files_only=is_local,
+                    **load_kwargs
+                )
+            else:
+                raise
     
     # Add _supports_sdpa to model class if not present (custom models from HF may lack it)
     if not hasattr(type(model), '_supports_sdpa'):
