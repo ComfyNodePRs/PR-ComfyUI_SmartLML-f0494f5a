@@ -27,7 +27,7 @@ app.registerExtension({
     // Fetch current log level from config
     let currentLogLevel = "warning";
     try {
-      const response = await fetch("/eclipse/config/log_level");
+      const response = await fetch("/smartlml/config/log_level");
       if (response.ok) {
         const data = await response.json();
         currentLogLevel = data.log_level || "warning";
@@ -45,7 +45,7 @@ app.registerExtension({
       options: ["error", "warning", "info", "debug"],
       async onChange(value) {
         try {
-          const response = await fetch("/eclipse/config/log_level", {
+          const response = await fetch("/smartlml/config/log_level", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ log_level: value }),
@@ -76,7 +76,7 @@ app.registerExtension({
     // Fetch current dev mode from config
     let currentDevMode = false;
     try {
-      const response = await fetch("/eclipse/config/dev_mode");
+      const response = await fetch("/smartlml/config/dev_mode");
       if (response.ok) {
         const data = await response.json();
         currentDevMode = data.dev_mode || false;
@@ -93,7 +93,7 @@ app.registerExtension({
       defaultValue: currentDevMode,
       async onChange(value) {
         try {
-          const response = await fetch("/eclipse/config/dev_mode", {
+          const response = await fetch("/smartlml/config/dev_mode", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ dev_mode: value }),
@@ -129,7 +129,7 @@ app.registerExtension({
     };
     
     try {
-      const response = await fetch("/eclipse/config/all");
+      const response = await fetch("/smartlml/config/all");
       if (response.ok) {
         const data = await response.json();
         config.llm_models_path = data.llm_models_path || "LLM";
@@ -149,7 +149,7 @@ app.registerExtension({
       defaultValue: config.llm_models_path,
       async onChange(value) {
         try {
-          const response = await fetch("/eclipse/config/update", {
+          const response = await fetch("/smartlml/config/update", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ llm_models_path: value }),
@@ -184,7 +184,7 @@ app.registerExtension({
         }
         
         try {
-          const response = await fetch("/eclipse/config/update", {
+          const response = await fetch("/smartlml/config/update", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ retry_download_attempts: numValue }),
@@ -213,7 +213,7 @@ app.registerExtension({
       defaultValue: config.hf_token,
       async onChange(value) {
         try {
-          const response = await fetch("/eclipse/config/update", {
+          const response = await fetch("/smartlml/config/update", {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify({ hf_token: value }),

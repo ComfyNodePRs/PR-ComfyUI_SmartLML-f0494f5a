@@ -45,7 +45,7 @@ async function fetchMethodSupport() {
     
     methodSupportPromise = (async () => {
         try {
-            const response = await fetch('/eclipse/smartlm_v2/method_support');
+            const response = await fetch('/smartlml/smartlm_v2/method_support');
             if (response.ok) {
                 METHOD_SUPPORT_V2 = await response.json();
                 // // // console.log("[SmartLM] Loaded method support matrix from backend");
@@ -228,9 +228,9 @@ async function _fetchRefreshData() {
             invalidateModelsCache();
             
             const [templatesRes, modelsRes, mmprojRes] = await Promise.all([
-                fetch('/eclipse/smartlm_templates_list').then(r => r.ok ? r.json() : null).catch(() => null),
+                fetch('/smartlml/smartlm_templates_list').then(r => r.ok ? r.json() : null).catch(() => null),
                 discoverModels(true),
-                fetch('/eclipse/smartlm_v2/mmproj_list').then(r => r.ok ? r.json() : null).catch(() => null)
+                fetch('/smartlml/smartlm_v2/mmproj_list').then(r => r.ok ? r.json() : null).catch(() => null)
             ]);
             return { templates: templatesRes, models: modelsRes, mmproj: mmprojRes };
         } catch (e) {
@@ -318,7 +318,7 @@ async function loadPresetPrompts() {
     
     presetPromptsLoadingPromise = (async () => {
     try {
-        const response = await fetch('/eclipse/smartlm_prompt_defaults');
+        const response = await fetch('/smartlml/smartlm_prompt_defaults');
         if (!response.ok) {
             throw new Error(`[SmartLM] Prompt defaults endpoint returned HTTP ${response.status}`);
         }
@@ -491,7 +491,7 @@ async function loadAllTemplates() {
     
     templatesLoadingPromise = (async () => {
         try {
-            const response = await fetch('/eclipse/smartlm_templates_list');
+            const response = await fetch('/smartlml/smartlm_templates_list');
             if (!response.ok) {
                 console.error("[SmartLM] Failed to fetch template list");
                 return {};
@@ -506,7 +506,7 @@ async function loadAllTemplates() {
             if (name === "None") continue;
             
             try {
-                const templateResponse = await fetch(`/eclipse/smartlm_templates/${name}.json?v=${cacheBuster}`);
+                const templateResponse = await fetch(`/smartlml/smartlm_templates/${name}.json?v=${cacheBuster}`);
                 if (templateResponse.ok) {
                     const config = await templateResponse.json();
                     templates[name] = config;
@@ -549,7 +549,7 @@ async function discoverModels(forceRefresh = false) {
     
     try {
         // Fetch discovered models from backend (scans models/LLM/ folder)
-        const response = await fetch('/eclipse/smartlm_v2/discover_models');
+        const response = await fetch('/smartlml/smartlm_v2/discover_models');
         if (response.ok) {
             const models = await response.json();
             // Response is array of dicts: {name, path, family, is_gguf, is_folder, is_fp8}
@@ -855,7 +855,7 @@ app.registerExtension({
                 try {
                     // Add cache buster to ensure we get the latest template version
                     const cacheBuster = Date.now();
-                    const response = await fetch(`/eclipse/smartlm_templates/${templateName}.json?v=${cacheBuster}`);
+                    const response = await fetch(`/smartlml/smartlm_templates/${templateName}.json?v=${cacheBuster}`);
                     if (response.ok) {
                         const config = await response.json();
                         // // // console.log(`[SmartLM] Loaded template: ${templateName}`, config);
@@ -1982,7 +1982,7 @@ app.registerExtension({
             // Reload prompt configs from disk on page load/refresh
             // This ensures any user edits to config files are picked up
             try {
-                const response = await fetch('/eclipse/reload_all');
+                const response = await fetch('/smartlml/reload_all');
                 if (response.ok) {
                     const result = await response.json();
                     if (result.success) {
@@ -2021,9 +2021,9 @@ app.registerExtension({
                 try {
                     // Fetch all shared data in parallel (single request per endpoint)
                     const [templatesRes, modelsRes, mmprojRes] = await Promise.all([
-                        fetch('/eclipse/smartlm_templates_list').then(r => r.ok ? r.json() : []).catch(() => []),
-                        fetch('/eclipse/smartlm_v2/discover_models').then(r => r.ok ? r.json() : []).catch(() => []),
-                        fetch('/eclipse/smartlm_v2/mmproj_list').then(r => r.ok ? r.json() : []).catch(() => [])
+                        fetch('/smartlml/smartlm_templates_list').then(r => r.ok ? r.json() : []).catch(() => []),
+                        fetch('/smartlml/smartlm_v2/discover_models').then(r => r.ok ? r.json() : []).catch(() => []),
+                        fetch('/smartlml/smartlm_v2/mmproj_list').then(r => r.ok ? r.json() : []).catch(() => [])
                     ]);
                     
                     // Update caches with fetched data
@@ -2034,7 +2034,7 @@ app.registerExtension({
                         for (const name of templatesRes) {
                             if (name === "None") continue;
                             try {
-                                const tRes = await fetch(`/eclipse/smartlm_templates/${name}.json?v=${cacheBuster}`);
+                                const tRes = await fetch(`/smartlml/smartlm_templates/${name}.json?v=${cacheBuster}`);
                                 if (tRes.ok) templateConfigs[name] = await tRes.json();
                             } catch (e) { /* skip failed template */ }
                         }

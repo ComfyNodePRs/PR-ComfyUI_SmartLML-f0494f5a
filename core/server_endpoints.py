@@ -58,13 +58,13 @@ class SmartLMLConfigEndpoints:
 
         # ==================== CONFIG ====================
 
-        @PromptServer.instance.routes.get("/eclipse/config/log_level")
+        @PromptServer.instance.routes.get("/smartlml/config/log_level")
         async def get_log_level(request):
             from .smartlm_templates import get_config_value
             log_level = get_config_value("log_level", "warning")
             return web.json_response({"log_level": log_level})
 
-        @PromptServer.instance.routes.post("/eclipse/config/log_level")
+        @PromptServer.instance.routes.post("/smartlml/config/log_level")
         async def set_log_level(request):
             try:
                 data = await request.json()
@@ -89,13 +89,13 @@ class SmartLMLConfigEndpoints:
             except Exception as e:
                 return web.json_response({"success": False, "error": str(e)}, status=500)
 
-        @PromptServer.instance.routes.get("/eclipse/config/dev_mode")
+        @PromptServer.instance.routes.get("/smartlml/config/dev_mode")
         async def get_dev_mode(request):
             from .smartlm_templates import get_config_value
             dev_mode = get_config_value("dev_mode", False)
             return web.json_response({"dev_mode": dev_mode})
 
-        @PromptServer.instance.routes.post("/eclipse/config/dev_mode")
+        @PromptServer.instance.routes.post("/smartlml/config/dev_mode")
         async def set_dev_mode(request):
             try:
                 data = await request.json()
@@ -117,7 +117,7 @@ class SmartLMLConfigEndpoints:
             except Exception as e:
                 return web.json_response({"success": False, "error": str(e)}, status=500)
 
-        @PromptServer.instance.routes.get("/eclipse/config/all")
+        @PromptServer.instance.routes.get("/smartlml/config/all")
         async def get_all_config(request):
             from .smartlm_templates import get_config_value
             return web.json_response({
@@ -128,7 +128,7 @@ class SmartLMLConfigEndpoints:
                 "hf_token": get_config_value("hf_token", "")
             })
 
-        @PromptServer.instance.routes.post("/eclipse/config/update")
+        @PromptServer.instance.routes.post("/smartlml/config/update")
         async def update_config(request):
             try:
                 data = await request.json()
@@ -195,7 +195,7 @@ class SmartLMLTemplateEndpoints:
 
         # ==================== DOCKER CONFIG ====================
 
-        @PromptServer.instance.routes.get("/eclipse/docker_config")
+        @PromptServer.instance.routes.get("/smartlml/docker_config")
         async def get_docker_config(request):
             config_path = os.path.join(self.extension_root, "docker_config.json")
             try:
@@ -226,7 +226,7 @@ class SmartLMLTemplateEndpoints:
             except Exception as e:
                 return web.json_response({"error": str(e)}, status=500)
 
-        @PromptServer.instance.routes.post("/eclipse/docker_config")
+        @PromptServer.instance.routes.post("/smartlml/docker_config")
         async def update_docker_config(request):
             config_path = os.path.join(self.extension_root, "docker_config.json")
             try:
@@ -258,7 +258,7 @@ class SmartLMLTemplateEndpoints:
 
         # ==================== SMARTLM TEMPLATES ====================
 
-        @PromptServer.instance.routes.get("/eclipse/smartlm_templates/{filename}")
+        @PromptServer.instance.routes.get("/smartlml/smartlm_templates/{filename}")
         async def serve_smartlm_template(request):
             filename = request.match_info.get('filename', '')
 
@@ -288,25 +288,25 @@ class SmartLMLTemplateEndpoints:
             else:
                 return web.Response(status=404, text="Template not found")
 
-        @PromptServer.instance.routes.get("/eclipse/smartlm_templates_list")
+        @PromptServer.instance.routes.get("/smartlml/smartlm_templates_list")
         async def get_smartlm_templates_list(request):
             from .smartlm_templates import get_template_list
             templates = get_template_list()
             return web.json_response(templates)
 
-        @PromptServer.instance.routes.get("/eclipse/smartlm_v2/mmproj_list")
+        @PromptServer.instance.routes.get("/smartlml/smartlm_v2/mmproj_list")
         async def get_mmproj_list_v2(request):
             from .smartlm_files import get_mmproj_list
             mmproj_files = get_mmproj_list()
             return web.json_response(mmproj_files)
 
-        @PromptServer.instance.routes.get("/eclipse/smartlm_v2/discover_models")
+        @PromptServer.instance.routes.get("/smartlml/smartlm_v2/discover_models")
         async def discover_models_v2(request):
             from .smartlm_files import discover_models_in_folder
             models = discover_models_in_folder()
             return web.json_response(models)
 
-        @PromptServer.instance.routes.get("/eclipse/smartlm_v2/method_support")
+        @PromptServer.instance.routes.get("/smartlml/smartlm_v2/method_support")
         async def get_method_support_v2(request):
             from .smartlm_types import METHOD_SUPPORT_V2, LoadingMethod, ModelFamily
 
@@ -319,7 +319,7 @@ class SmartLMLTemplateEndpoints:
 
             return web.json_response(result)
 
-        @PromptServer.instance.routes.post("/eclipse/smartlm_templates/{filename}")
+        @PromptServer.instance.routes.post("/smartlml/smartlm_templates/{filename}")
         async def update_smartlm_template(request):
             filename = request.match_info.get('filename', '')
 
@@ -380,7 +380,7 @@ class SmartLMLTemplateEndpoints:
 
         # ==================== ADVANCED DEFAULTS ====================
 
-        @PromptServer.instance.routes.get("/eclipse/smartlml_advanced_defaults")
+        @PromptServer.instance.routes.get("/smartlml/smartlml_advanced_defaults")
         async def get_smartlml_advanced_defaults(request):
             dev_mode = self._get_dev_mode()
             user_config = os.path.join(self.user_data_dir, 'config', 'smartlm_advanced_defaults.json')
@@ -399,7 +399,7 @@ class SmartLMLTemplateEndpoints:
                 log.error("SmartLM", f"Error loading advanced defaults: {e}")
                 return web.Response(status=500, text=str(e))
 
-        @PromptServer.instance.routes.get("/eclipse/smartlm_prompt_defaults")
+        @PromptServer.instance.routes.get("/smartlml/smartlm_prompt_defaults")
         async def get_smartlm_prompt_defaults(request):
             try:
                 from ..core import smartlm_templates as st
@@ -415,7 +415,7 @@ class SmartLMLTemplateEndpoints:
                 log.error("SmartLM", f"Error loading processed prompt defaults: {e}")
                 return web.Response(status=500, text=str(e))
 
-        @PromptServer.instance.routes.get("/eclipse/smartlm_reload_configs")
+        @PromptServer.instance.routes.get("/smartlml/smartlm_reload_configs")
         async def reload_smartlm_configs(request):
             try:
                 from ..core import smartlm_templates as st
@@ -425,7 +425,7 @@ class SmartLMLTemplateEndpoints:
                 log.error("SmartLM", f"Error reloading configs: {e}")
                 return web.json_response({"success": False, "error": str(e)})
 
-        @PromptServer.instance.routes.get("/eclipse/reload_all")
+        @PromptServer.instance.routes.get("/smartlml/reload_all")
         async def reload_all_configs(request):
             results = {"success": True, "reloaded": []}
 
@@ -443,7 +443,7 @@ class SmartLMLTemplateEndpoints:
 
             return web.json_response(results)
 
-        @PromptServer.instance.routes.post("/eclipse/smartlml_advanced_defaults")
+        @PromptServer.instance.routes.post("/smartlml/smartlml_advanced_defaults")
         async def post_smartlml_advanced_defaults(request):
             try:
                 updates = await request.json()

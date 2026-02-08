@@ -82,7 +82,7 @@ const DEFAULT_PARAMS = {
 // Load defaults from config file
 async function loadAdvancedDefaults() {
     try {
-        const response = await fetch("/eclipse/smartlml_advanced_defaults");
+        const response = await fetch("/smartlml/smartlml_advanced_defaults");
         if (response.ok) {
             return await response.json();
         }
@@ -323,7 +323,7 @@ app.registerExtension({
                     
                     // Send updates to server
                     try {
-                        const response = await fetch('/eclipse/smartlml_advanced_defaults', {
+                        const response = await fetch('/smartlml/smartlml_advanced_defaults', {
                             method: 'POST',
                             headers: { 'Content-Type': 'application/json' },
                             body: JSON.stringify(updates)
