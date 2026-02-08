@@ -214,27 +214,44 @@ function invalidateModelsCacheSilent() {
     lastCacheTime = 0;
 }
 
-// Refresh template list for a specific node
+// Shared pending promise for refreshTemplateList to prevent thundering herd
+// when multiple SmartLML nodes trigger refresh simultaneously
+let _pendingRefreshPromise = null;
+
+// Fetch shared refresh data once (templates, models, mmproj)
+async function _fetchRefreshData() {
+    if (_pendingRefreshPromise) return _pendingRefreshPromise;
+    _pendingRefreshPromise = (async () => {
+        try {
+            // Invalidate caches once for all nodes
+            invalidateTemplatesCache();
+            invalidateModelsCache();
+            
+            const [templatesRes, modelsRes, mmprojRes] = await Promise.all([
+                fetch('/eclipse/smartlm_templates_list').then(r => r.ok ? r.json() : null).catch(() => null),
+                discoverModels(true),
+                fetch('/eclipse/smartlm_v2/mmproj_list').then(r => r.ok ? r.json() : null).catch(() => null)
+            ]);
+            return { templates: templatesRes, models: modelsRes, mmproj: mmprojRes };
+        } catch (e) {
+            console.error('[SmartLM] Failed to fetch refresh data:', e);
+            return { templates: null, models: null, mmproj: null };
+        } finally {
+            _pendingRefreshPromise = null;
+        }
+    })();
+    return _pendingRefreshPromise;
+}
+
+// Refresh template list for a specific node (deduplicated fetch)
 async function refreshTemplateList(node) {
     try {
-        // Invalidate caches first
-        invalidateTemplatesCache();
-        invalidateModelsCache();
+        const data = await _fetchRefreshData();
         
-        const response = await fetch('/eclipse/smartlm_templates_list');
-        if (response.ok) {
-            const templates = await response.json();
+        if (data.templates) {
             const templateWidget = node.widgets?.find(w => w.name === "template_name");
             if (templateWidget && templateWidget.options && templateWidget.options.values) {
-                const oldValues = [...templateWidget.options.values];
-                updateDropdown(templateWidget, templates, "None");
-                
-                // Check if new templates were added
-                const newTemplates = templates.filter(t => !oldValues.includes(t));
-                if (newTemplates.length > 0) {
-                    // // // console.log(`[SmartLM] New templates added: ${newTemplates.join(', ')}`);
-                }
-                
+                updateDropdown(templateWidget, data.templates, "None");
                 node.setDirtyCanvas(true, true);
             }
         }
@@ -244,39 +261,18 @@ async function refreshTemplateList(node) {
         const modelFamilyWidget = node.widgets?.find(w => w.name === "model_family");
         const loadingMethodWidget = node.widgets?.find(w => w.name === "loading_method");
         
-        if (modelNameWidget && modelFamilyWidget && loadingMethodWidget) {
-            // Force refresh discovered models
-            const discovered = await discoverModels(true);
+        if (modelNameWidget && modelFamilyWidget && loadingMethodWidget && data.models) {
             const method = loadingMethodWidget.value;
             const family = modelFamilyWidget.value;
             
             // filterModelsByMethodAndFamily uses config.json-based family detection
-            let compatibleModels = filterModelsByMethodAndFamily(method, family, discovered);
-            
-            const oldModelValues = [...(modelNameWidget.options?.values || [])];
+            let compatibleModels = filterModelsByMethodAndFamily(method, family, data.models);
             updateDropdown(modelNameWidget, compatibleModels, compatibleModels[0] || "None");
-            
-            // Check if new models were added
-            const newModels = compatibleModels.filter(m => !oldModelValues.includes(m));
-            if (newModels.length > 0) {
-                // // // console.log(`[SmartLM] New local models found: ${newModels.join(', ')}`);
-            }
 
             // Also refresh mmproj_local dropdown if present
             const mmprojLocalWidget = node.widgets?.find(w => w.name === "mmproj_local");
-            try {
-                const mmprojResponse = await fetch('/eclipse/smartlm_v2/mmproj_list');
-                if (mmprojResponse.ok && mmprojLocalWidget) {
-                    const mmprojFiles = await mmprojResponse.json();
-                    const oldMmprojValues = [...(mmprojLocalWidget.options?.values || [])];
-                    updateDropdown(mmprojLocalWidget, mmprojFiles, mmprojFiles[0] || "None");
-                    const newMmproj = mmprojFiles.filter(m => !oldMmprojValues.includes(m));
-                    if (newMmproj.length > 0) {
-                        // // // console.log(`[SmartLM] New mmproj files found: ${newMmproj.join(', ')}`);
-                    }
-                }
-            } catch (e) {
-                console.warn('[SmartLM] Failed to refresh mmproj list:', e);
+            if (mmprojLocalWidget && data.mmproj) {
+                updateDropdown(mmprojLocalWidget, data.mmproj, data.mmproj[0] || "None");
             }
         }
     } catch (e) {
@@ -539,6 +535,7 @@ async function loadAllTemplates() {
 // Get all templates unfiltered (template-first workflow)
 // Templates are no longer filtered by family/method - user sees all and selects first
 function getAllTemplates(allTemplates) {
+    if (!allTemplates) return ["None"];
     const templateNames = Object.keys(allTemplates).sort();
     return ["None", ...templateNames];
 }
@@ -2018,12 +2015,65 @@ app.registerExtension({
             // // // console.log("[SmartLML] All caches cleared on page load");
             
             // Refresh all existing SmartLM nodes on the canvas
-            const existingNodes = app.graph?._nodes || [];
-            for (const node of existingNodes) {
-                if (NODE_NAMES.includes(node.type)) {
-                    // // // console.log(`[SmartLM] Refreshing node ${node.id} after config reload...`);
-                    // Force refresh template and model lists
-                    await refreshTemplateList(node);
+            // Fetch shared data ONCE, then apply to all nodes (avoids thundering herd)
+            const existingNodes = (app.graph?._nodes || []).filter(n => NODE_NAMES.includes(n.type));
+            if (existingNodes.length > 0) {
+                try {
+                    // Fetch all shared data in parallel (single request per endpoint)
+                    const [templatesRes, modelsRes, mmprojRes] = await Promise.all([
+                        fetch('/eclipse/smartlm_templates_list').then(r => r.ok ? r.json() : []).catch(() => []),
+                        fetch('/eclipse/smartlm_v2/discover_models').then(r => r.ok ? r.json() : []).catch(() => []),
+                        fetch('/eclipse/smartlm_v2/mmproj_list').then(r => r.ok ? r.json() : []).catch(() => [])
+                    ]);
+                    
+                    // Update caches with fetched data
+                    if (templatesRes.length > 0) {
+                        // Load full template configs for the templates cache
+                        const cacheBuster = Date.now();
+                        const templateConfigs = {};
+                        for (const name of templatesRes) {
+                            if (name === "None") continue;
+                            try {
+                                const tRes = await fetch(`/eclipse/smartlm_templates/${name}.json?v=${cacheBuster}`);
+                                if (tRes.ok) templateConfigs[name] = await tRes.json();
+                            } catch (e) { /* skip failed template */ }
+                        }
+                        templatesCache = templateConfigs;
+                    }
+                    if (modelsRes.length > 0) {
+                        discoveredModelsCache = modelsRes;
+                        lastCacheTime = Date.now();
+                    }
+                    
+                    // Apply to all nodes
+                    for (const node of existingNodes) {
+                        // Update template dropdown
+                        const templateWidget = node.widgets?.find(w => w.name === "template_name");
+                        if (templateWidget) {
+                            updateDropdown(templateWidget, templatesRes.length > 0 ? templatesRes : ["None"], "None");
+                        }
+                        
+                        // Update model_name dropdown
+                        const modelNameWidget = node.widgets?.find(w => w.name === "model_name");
+                        const modelFamilyWidget = node.widgets?.find(w => w.name === "model_family");
+                        const loadingMethodWidget = node.widgets?.find(w => w.name === "loading_method");
+                        if (modelNameWidget && modelFamilyWidget && loadingMethodWidget) {
+                            const method = loadingMethodWidget.value;
+                            const family = modelFamilyWidget.value;
+                            const compatibleModels = filterModelsByMethodAndFamily(method, family, modelsRes);
+                            updateDropdown(modelNameWidget, compatibleModels, compatibleModels[0] || "None");
+                        }
+                        
+                        // Update mmproj_local dropdown
+                        const mmprojLocalWidget = node.widgets?.find(w => w.name === "mmproj_local");
+                        if (mmprojLocalWidget && mmprojRes.length > 0) {
+                            updateDropdown(mmprojLocalWidget, mmprojRes, mmprojRes[0] || "None");
+                        }
+                        
+                        node.setDirtyCanvas(true, true);
+                    }
+                } catch (e) {
+                    console.warn('[SmartLML] Failed to refresh nodes after config reload:', e);
                 }
             }
         }
