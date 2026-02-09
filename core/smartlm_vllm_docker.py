@@ -567,6 +567,9 @@ def is_vllm_container_running() -> bool:
 
 def get_running_vllm_containers() -> List[str]:
     # Get list of running vLLM container IDs
+    if not DOCKER_AVAILABLE:
+        return []
+    
     try:
         result = subprocess.run(
             ["docker", "ps", "--filter", "ancestor=vllm/vllm-openai", "--format", "{{.ID}}"],

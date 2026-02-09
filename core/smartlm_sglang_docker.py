@@ -421,6 +421,9 @@ def is_sglang_container_running() -> bool:
 
 def get_running_sglang_containers() -> List[Dict[str, str]]:
     # Get list of running SGLang containers.
+    if not DOCKER_AVAILABLE:
+        return []
+    
     try:
         result = subprocess.run(
             ["docker", "ps", "--filter", "name=eclipse_sglang", "--format", "{{.ID}}\t{{.Names}}\t{{.Status}}"],

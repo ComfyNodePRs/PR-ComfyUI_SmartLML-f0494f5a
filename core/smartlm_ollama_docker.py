@@ -44,6 +44,30 @@ _LOG_PREFIX = "Ollama Docker"
 
 
 # ==============================================================================
+# DOCKER AVAILABILITY DETECTION (FAST FAIL)
+# ==============================================================================
+
+def _check_docker_installed() -> tuple[bool, Optional[str]]:
+    # Check if Docker CLI is installed and return version.
+    try:
+        result = subprocess.run(
+            ["docker", "--version"],
+            capture_output=True,
+            text=True,
+            timeout=10
+        )
+        if result.returncode == 0:
+            version = result.stdout.strip()
+            return True, version
+        return False, None
+    except (FileNotFoundError, subprocess.TimeoutExpired, Exception):
+        return False, None
+
+
+DOCKER_AVAILABLE, DOCKER_VERSION = _check_docker_installed()
+
+
+# ==============================================================================
 # CONSTANTS
 # ==============================================================================
 
@@ -193,6 +217,9 @@ def set_ollama_options(
 
 def _run_docker_cmd(args: List[str], timeout: int = 30) -> tuple[bool, str]:
     # Run a docker command and return (success, output).
+    if not DOCKER_AVAILABLE:
+        return False, "Docker not available"
+    
     try:
         result = subprocess.run(
             ["docker"] + args,
