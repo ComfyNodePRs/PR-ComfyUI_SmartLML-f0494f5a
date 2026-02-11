@@ -13,8 +13,21 @@ Smart Language Model Loader for ComfyUI — unified vision-language AI with Qwen
 ## Documentation
 
 - **[Smart Language Model Loader Guide](Readme/Smart_Language_Model_Loader_Guide.md)** - Complete guide for the unified vision-language and LLM loader
-- **[Docker Installation Guide](Readme/Docker_Installation_Guide.md)** - WSL2 and Docker setup for Windows, including NVIDIA GPU configuration
+- **[Docker Installation Guide (Windows/WSL2)](Readme/Docker_Installation_Guide.md)** - WSL2 and Docker setup for Windows, including NVIDIA GPU configuration
+- **[Docker Installation Guide (Linux)](Readme/Docker_Installation_Guide_Linux.md)** - Docker Engine + NVIDIA Container Toolkit setup for Linux
 - **[Model Repository Reference](Readme/Model_Repos_Reference.md)** - HuggingFace repository URLs for all supported models
+
+### Helper Scripts (Linux)
+
+Located in `scripts/` — interactive shell scripts for Docker setup and management:
+
+| Script | Description |
+|--------|-------------|
+| **[install-docker-engine.sh](scripts/install-docker-engine.sh)** | Install Docker Engine + NVIDIA Container Toolkit + pass (multi-distro) |
+| **[remove-docker-nvidia.sh](scripts/remove-docker-nvidia.sh)** | Safely remove Docker and NVIDIA toolkit, with optional data purge |
+| **[manage-docker-images.sh](scripts/manage-docker-images.sh)** | Pull, update, list, inspect, and clean SmartLML backend images |
+
+All scripts support `--dry-run`, `--yes` (non-interactive), and an interactive menu.
 
 ## Nodes
 
