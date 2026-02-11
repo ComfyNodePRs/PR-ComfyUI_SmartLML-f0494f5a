@@ -32,7 +32,7 @@ os.environ["VLLM_ENABLE_V1_MULTIPROCESSING"] = "0"  # Disable v1 multiprocessing
 os.environ["VLLM_WORKER_MULTIPROC_METHOD"] = "fork"  # Use fork instead of spawn
 import gc
 import platform
-import torch
+import torch #type: ignore
 from pathlib import Path
 from typing import Optional, Dict, Any, List
 
@@ -60,7 +60,7 @@ VLLM_AVAILABLE = False
 VLLM_VERSION = ""
 
 try:
-    import vllm
+    import vllm #type: ignore
     VLLM_AVAILABLE = True
     VLLM_VERSION = getattr(vllm, '__version__', 'unknown')
     log.msg(_LOG_PREFIX, f"✓ vLLM {VLLM_VERSION} available")
@@ -136,7 +136,7 @@ def load_vllm(
         return None
     
     try:
-        from vllm import LLM, SamplingParams
+        from vllm import LLM, SamplingParams #type: ignore
     except ImportError as e:
         log.error(_LOG_PREFIX, f"Failed to import vLLM: {e}")
         return None
@@ -227,7 +227,7 @@ def load_vllm(
         needs_quantization = False
         if is_auto_quant and is_mistral_native:
             try:
-                import torch
+                import torch #type: ignore
                 # Estimate model size from consolidated.safetensors
                 model_size_gb = consolidated_path.stat().st_size / (1024**3) if consolidated_path.exists() else 0
                 if torch.cuda.is_available():
@@ -354,7 +354,7 @@ def generate_vllm(
         raise RuntimeError("vLLM model not loaded. Call load_vllm first.")
     
     try:
-        from vllm import SamplingParams
+        from vllm import SamplingParams #type: ignore
     except ImportError as e:
         raise RuntimeError(f"vLLM not available: {e}")
     
@@ -504,7 +504,7 @@ def unload_vllm(smart_lm_instance=None, model_path: str = None):
     #     model_path: Specific model path to unload, or None to unload all
     global _vllm_model_cache
     import gc
-    import torch
+    import torch #type: ignore
     
     models_to_delete = []
     

@@ -1234,7 +1234,7 @@ def is_vllm_serving_model(model_path: str) -> Optional[str]:
     #     str: The model ID if found in vLLM server
     #     None: If server not running or model not found
     try:
-        from openai import OpenAI
+        from openai import OpenAI #type: ignore
         
         if not is_vllm_enabled():
             return None
@@ -1285,7 +1285,7 @@ def load_vllm(smart_lm_instance, template_name: str, model_path: str, quantizati
     # Returns:
     #     Dict with vLLM client info, or None if vLLM unavailable/wrong model
     try:
-        from openai import OpenAI
+        from openai import OpenAI #type: ignore
     except ImportError:
         log.warning(_LOG_PREFIX, "Requires openai package: pip install openai")
         return None

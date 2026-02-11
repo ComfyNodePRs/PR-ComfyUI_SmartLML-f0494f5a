@@ -480,7 +480,7 @@ class RvLoader_SmartLoader_LM_v2:
             if model_name and model_name != "None":
                 # Check if model_name starts with a known subfolder of models_dir (e.g., "florence2/")
                 # These models are in models/florence2/, not models/{llm_folder}/florence2/
-                from core.common import to_posix_path
+                from ..core.common import to_posix_path
                 model_name_parts = to_posix_path(model_name).split('/')
                 models_dir = Path(folder_paths.models_dir)
                 

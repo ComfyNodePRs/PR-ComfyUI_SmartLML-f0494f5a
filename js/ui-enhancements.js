@@ -234,3 +234,78 @@ app.registerExtension({
     });
   },
 });
+
+// ============================================================================
+// NODE APPEARANCE (COLOR/SHAPE)
+// ============================================================================
+
+app.registerExtension({
+  name: "SmartLML.appearance",
+
+  nodeCreated(node) {
+    // Only apply appearance to SmartLML nodes (nodes created by this extension)
+    // Match both [SmartLML] and [Eclipse] (backward compat) tags
+    try {
+      const title = node.title || node.constructor?.title || "";
+      const comfy = node.comfyClass || "";
+      const ctorType = node.constructor?.type || "";
+      const nodeType = node.type || "";
+
+      // Flexible detection: match if any identifier contains the SmartLML or Eclipse marker
+      const matchesTag = (s) => 
+        typeof s === 'string' && (s.includes('[SmartLML]') || s.includes('[Eclipse]'));
+
+      const isSmartLMLNode =
+        matchesTag(title) ||
+        matchesTag(comfy) ||
+        matchesTag(node.constructor?.title) ||
+        matchesTag(ctorType) ||
+        matchesTag(nodeType);
+
+      function applyAppearanceNow() {
+        node.color = "#4e4e4e";
+        node.bgcolor = "#3a3a3a";
+        node.shape = "box";
+        node.setDirtyCanvas?.(true, true);
+        node._SmartLML_appearance_applied = true;
+      }
+
+      if (isSmartLMLNode) {
+        // Don't overwrite if we've already applied appearance
+        if (node._SmartLML_appearance_applied) {
+          // already applied, nothing to do
+        } else {
+          // Record initial colors so we can detect if something/user changed them
+          if (node._SmartLML_initial_bgcolor === undefined)
+            node._SmartLML_initial_bgcolor = node.bgcolor;
+          if (node._SmartLML_initial_color === undefined)
+            node._SmartLML_initial_color = node.color;
+
+          // Only apply if the node's current colors still equal the initial values (i.e., not user-customized)
+          const stillDefault =
+            node.bgcolor === node._SmartLML_initial_bgcolor &&
+            node.color === node._SmartLML_initial_color;
+          if (stillDefault) {
+            applyAppearanceNow();
+          }
+
+          // One short re-check to handle cases where node construction finishes after this hook
+          setTimeout(() => {
+            if (node._SmartLML_appearance_applied) return;
+            const stillDefaultLater =
+              node.bgcolor === node._SmartLML_initial_bgcolor &&
+              node.color === node._SmartLML_initial_color;
+            if (stillDefaultLater) {
+              applyAppearanceNow();
+            } else {
+              // Someone changed the color already, don't overwrite
+            }
+          }, 50);
+        }
+      }
+    } catch (e) {
+      // if node doesn't expose expected properties or other unexpected error, don't modify it
+      // swallow errors silently
+    }
+  },
+});

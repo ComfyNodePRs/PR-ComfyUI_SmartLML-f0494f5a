@@ -68,7 +68,7 @@ class LoadingMethod(Enum):
 # Transformers Version Detection
 # ============================================================================
 
-import transformers
+import transformers #type: ignore
 _transformers_version = tuple(map(int, transformers.__version__.split('.')[:2])) if transformers.__version__[0].isdigit() else (4, 0)
 if 'rc' in transformers.__version__.lower():
     _transformers_version = (5, 0)
@@ -468,7 +468,7 @@ def is_model_architecture_supported(repo_id: str) -> bool:
     
     # Check transformers version
     try:
-        import transformers
+        import transformers #type: ignore
         from packaging import version
         
         current_version = version.parse(transformers.__version__)
