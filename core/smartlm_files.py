@@ -1881,7 +1881,8 @@ def ensure_mmproj_path(
     # Case 1: mmproj_path is a local path (not URL) - check if it exists
     if mmproj_path and not mmproj_path.startswith("http"):
         # Resolve to absolute path
-        if '/' in mmproj_path or '\\' in mmproj_path:
+        import os
+        if os.path.sep in mmproj_path or (os.path.altsep and os.path.altsep in mmproj_path):
             local_file = llm_dir / mmproj_path
         else:
             local_file = model_folder_path / mmproj_path
@@ -2004,7 +2005,8 @@ def ensure_model_path(
     # Construct target path
     if local_path:
         if local_path.lower().endswith(".gguf"):
-            if '/' in local_path or '\\' in local_path:
+            import os
+            if os.path.sep in local_path or (os.path.altsep and os.path.altsep in local_path):
                 target = models_base / local_path
             else:
                 model_name = Path(local_path).stem
@@ -2020,7 +2022,8 @@ def ensure_model_path(
         else:
             # Check if local_path starts with a known subfolder of models_dir (e.g., "florence2/")
             # This handles paths like "florence2/base-PromptGen-v1.5/"
-            local_path_parts = local_path.replace('\\', '/').split('/')
+            from .common import to_posix_path
+            local_path_parts = to_posix_path(local_path).split('/')
             models_dir = Path(folder_paths.models_dir)
             
             # Get the configured LLM folder name to exclude it from models_dir subfolder detection
@@ -2041,7 +2044,8 @@ def ensure_model_path(
             # For Florence2 models, check the florence2 folder if not found in LLM folder
             if not target.exists() and model_type == ModelType.FLORENCE2 and florence2_base.exists():
                 # Extract just the model name from local_path (remove any folder prefix)
-                local_path_clean = local_path.replace('\\', '/').rstrip('/')
+                from .common import to_posix_path
+                local_path_clean = to_posix_path(local_path).rstrip('/')
                 model_folder_name = local_path_clean.split('/')[-1]  # Get last component
                 
                 # Try exact match first

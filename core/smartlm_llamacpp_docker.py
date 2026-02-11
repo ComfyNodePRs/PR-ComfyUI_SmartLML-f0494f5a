@@ -517,7 +517,8 @@ def start_llamacpp_container(
             docker_mmproj_path = f"/models/{detected_mmproj.name}"
     
     # Convert to Docker-compatible path format
-    mount_posix = mount_path.as_posix()
+    from core.docker_utils import host_path_for_docker
+    mount_posix = host_path_for_docker(mount_path)
     
     # Log GPU info
     gpu_info = get_gpu_info()

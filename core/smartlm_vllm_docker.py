@@ -888,7 +888,8 @@ def start_vllm_container(
             # For GGUF, the model_name is the .gguf file
             # Mount parent folder and point to the file
             gguf_file_path = Path(model_path)
-            gguf_parent_posix = gguf_file_path.parent.as_posix()
+            from core.docker_utils import host_path_for_docker
+            gguf_parent_posix = host_path_for_docker(gguf_file_path.parent)
             gguf_filename = gguf_file_path.name
             docker_model_path = f"/models/{gguf_filename}"
             
@@ -940,10 +941,11 @@ def start_vllm_container(
                 log.warning(_LOG_PREFIX, "  ⚠ Could not infer tokenizer - vLLM will convert from GGUF metadata (slow)")
         else:
             # Standard model folder
+            from core.docker_utils import host_path_for_docker
             docker_cmd = [
                 "docker", "run",
                 "--gpus", "all",
-                "-v", f"{models_base}:/models",
+                "-v", f"{host_path_for_docker(models_base)}:/models",
                 "-p", f"{port}:8000",
                 "--ipc=host",
                 "-d",  # Detached mode

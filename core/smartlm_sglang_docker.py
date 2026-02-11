@@ -698,25 +698,18 @@ def start_sglang_container(
     
     # Determine model path for container
     models_base = get_models_base_path()
+    from core.docker_utils import make_docker_volume
+
     if models_base and model_path.startswith(models_base):
         # Model is within configured base path
         relative_path = os.path.relpath(model_path, models_base)
         container_model_path = f"/models/{relative_path}"
-        volume_mount = f"{models_base}:/models"
+        volume_mount = make_docker_volume(models_base, "/models")
     else:
         # Mount model directory directly
         model_dir = os.path.dirname(model_path)
         container_model_path = f"/models/{model_name}"
-        volume_mount = f"{model_dir}:/models"
-    
-    # Handle Windows path conversion for Docker
-    if IS_WINDOWS:
-        # Convert Windows path to Docker-compatible format
-        volume_mount = volume_mount.replace("\\", "/")
-        # Convert drive letter (C: -> /c)
-        if len(volume_mount) >= 2 and volume_mount[1] == ":":
-            drive = volume_mount[0].lower()
-            volume_mount = f"/{drive}{volume_mount[2:]}"
+        volume_mount = make_docker_volume(model_dir, "/models")
     
     # Build command
     tp = tp_size or sglang_config.get("tp_size", 1)

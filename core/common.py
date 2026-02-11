@@ -330,3 +330,16 @@ def strip_thinking_tags(text: str) -> tuple[str, str]:
     
     return cleaned_text, raw_text
 
+
+def to_posix_path(path: str) -> str:
+    # Convert a path-like object or string to a POSIX-style path string.
+    # Useful when passing host paths to Docker (always expects forward slashes).
+    # Works with Windows (converts "C:\\path" -> "C:/path") and POSIX paths unchanged.
+    from pathlib import Path
+    if path is None:
+        return path
+    s = str(path)
+    # Replace literal backslashes with forward slashes first (covers POSIX hosts receiving Windows-like strings)
+    s = s.replace('\\', '/')
+    return Path(s).as_posix()
+

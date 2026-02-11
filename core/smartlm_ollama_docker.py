@@ -407,17 +407,20 @@ def start_ollama_container(
     # Mount Ollama models directory to persist downloaded models
     # This maps models/llm/ollama -> /root/.ollama inside the container
     # Ollama stores models in /root/.ollama/models by default
+    from core.docker_utils import host_path_for_docker
+
     if ollama_models_dir:
-        # Convert to posix path for Docker (even on Windows)
-        mount_posix = ollama_models_dir.as_posix()
+        # Convert to Docker-friendly host path
+        mount_posix = host_path_for_docker(ollama_models_dir)
         docker_cmd.extend(["-v", f"{mount_posix}:/root/.ollama"])
         log.debug(_LOG_PREFIX, f"Mounting Ollama storage: {ollama_models_dir} -> /root/.ollama")
     
     # Also mount the full models base if available (for importing local models)
     if models_base and Path(models_base).exists():
-        mount_posix = Path(models_base).as_posix()
+        mount_posix = host_path_for_docker(Path(models_base))
         docker_cmd.extend(["-v", f"{mount_posix}:/models:ro"])
         log.debug(_LOG_PREFIX, f"Mounting models directory (read-only): {models_base} -> /models")
+
     
     docker_cmd.append(OLLAMA_DOCKER_IMAGE)
     
@@ -1185,8 +1188,8 @@ def import_gguf_to_ollama(
     except ValueError:
         # Try to find common LLM subfolder pattern
         # E.g., if models_base is "D:/AI/ComfyUI/models" and file is in "models/LLM/..."
-        gguf_str = str(gguf_file_resolved).replace("\\", "/")
-        models_str = str(models_base_path).replace("\\", "/")
+        gguf_str = gguf_file_resolved.as_posix()
+        models_str = models_base_path.as_posix()
         
         if models_str in gguf_str:
             # Extract path relative to models_base
