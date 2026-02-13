@@ -1,7 +1,7 @@
 [project]
 name = "ComfyUI_SmartLML"
-description = "Smart Language Model Loader for ComfyUI — unified vision-language AI with QwenVL, Mistral, Florence-2 via Transformers, Docker (vLLM/SGLang/Ollama/llama.cpp), and GGUF backends."
-version = "2.0.7"
+description = "Smart Language Model Loader for ComfyUI — unified vision-language AI with QwenVL, Mistral, Mistral3 / Ministral3, Florence-2 via Transformers, Docker (vLLM/SGLang/Ollama/llama.cpp), and GGUF backends."
+version = "2.0.8"
 license = {file = "LICENSE"}
 dependencies = ["torch", "numpy", "Pillow", "psutil", "requests", "PyYAML", "aiohttp", "transformers", "huggingface_hub", "accelerate", "bitsandbytes", "openai"]
 
