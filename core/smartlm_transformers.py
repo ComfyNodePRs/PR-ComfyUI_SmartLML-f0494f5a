@@ -52,7 +52,7 @@ if 'rc' in transformers.__version__.lower():
 # ==============================================================================
 # NOTE: v1 loading functions (load_transformers_model, _load_mistral3, _load_qwenvl,
 # _load_florence2, _load_llm) have been removed as they are no longer used.
-# v2 uses smartlm_base_v2.py for model loading which delegates to Docker backends.
+# v2 uses smartlm_base.py for model loading which delegates to Docker backends.
 # The generation functions below are still used by v2.
 # ==============================================================================
 

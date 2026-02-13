@@ -25,8 +25,10 @@ import regex as re
 from ..core import CATEGORY
 from ..core.smartlm_transformers import get_florence_tasks
 from ..core.smartlm_templates import update_template_settings, get_llm_models_path, get_config_value, TemplateContext, get_system_prompt
-# v2 uses standalone smartlm_base_v2 - no dependency on smartlm_base
-from ..core.smartlm_base_v2 import (
+# Smart Loader v2 uses the shared core loader utilities in `core/smartlm_base.py`
+# (template-first workflow). The node remains the v2 implementation but now
+# depends on the common SmartLM core helpers.
+from ..core.smartlm_base import (
     MODEL_CONFIGS,
     get_template_list,
     load_template,
@@ -105,7 +107,8 @@ class RvLoader_SmartLoader_LM_v2:
     # - Auto-discovery of local models
     # - Full vLLM support
     # - Better method-specific options
-    # - Completely standalone - no dependency on smartlm_base.py
+    # - Template-first v2 implementation; uses shared helpers from `core/smartlm_base.py` for
+    #   download/verification/cache/cleanup utilities
 
     @classmethod
     def INPUT_TYPES(cls):
@@ -247,7 +250,7 @@ class RvLoader_SmartLoader_LM_v2:
         return {"required": {
             # Model Selection
             "template_name": (templates, {"default": templates[0] if templates else "None", "tooltip": "Template for repo_id and paths"}),
-            "model_family": (all_families, {"default": "Mistral", "tooltip": "Model architecture: Mistral/Qwen/Florence/LLM"}),
+            "model_family": (all_families, {"default": "Auto Detect", "tooltip": "Model architecture: Auto Detect/Mistral/Qwen/Florence/LLM"}),
             "loading_method": (loading_methods, {"default": "Transformers", "tooltip": "Transformers/GGUF/vLLM"}),
             "model_source": (["Local", "HuggingFace"], {"default": "Local", "tooltip": "Local folder or HuggingFace download"}),
             "model_name": (all_model_names, {"default": "None", "tooltip": "Select from models/LLM/ folder"}),
@@ -393,6 +396,7 @@ class RvLoader_SmartLoader_LM_v2:
                 tasks_to_run.append(task_4)
         
         # If model family is Florence, convert human-readable display names to Florence machine keys (internal mapping)
+        # Skip when Auto Detect - family will be resolved after model download
         if model_family == "Florence":
             # Use authoritative task dict from MODEL_CONFIGS (built at startup)
             task_dict = MODEL_CONFIGS.get("_task_dict", {})
@@ -518,9 +522,13 @@ class RvLoader_SmartLoader_LM_v2:
                 import json
                 from ..core.smartlm_templates import get_template_dir, create_auto_template
                 
+                # IMPORTANT: When template is "None", ignore the local_path widget value.
+                # It may contain a stale path from a previously loaded template that
+                # points to a different model. The correct local_path will be determined
+                # after download from the repo_id.
                 temp_template_info = {
                     "repo_id": repo_id.strip() if repo_id else "",
-                    "local_path": local_path.strip() if local_path else "",
+                    "local_path": "",
                     "model_family": model_family,
                     "loading_method": loading_method,
                     "mmproj_url": mmproj_url.strip() if mmproj_url else "",
@@ -528,7 +536,7 @@ class RvLoader_SmartLoader_LM_v2:
                 }
                 
                 # Create a temporary template in the correct directory (respects dev_mode)
-                temp_template_name = f"_temp_v2_{hash(repo_id + str(local_path))}"
+                temp_template_name = f"_temp_v2_{hash(repo_id)}"
                 temp_template_path = get_template_dir() / f"{temp_template_name}.json"
                 
                 try:
@@ -538,6 +546,13 @@ class RvLoader_SmartLoader_LM_v2:
                     # Use standalone v2 ensure_model_path for download, verification, hash checking
                     model_path, model_folder, verified_repo_id = ensure_model_path_v2(temp_template_name)
                     model_path = str(model_path)
+                    
+                    # Resolve "Auto Detect" now that model is downloaded and config.json is available
+                    if model_family == "Auto Detect":
+                        from ..core.smartlm_types import get_model_family_from_name
+                        detected_family = get_model_family_from_name(model_path)
+                        model_family = detected_family.value
+                        log.msg(_LOG_PREFIX, f"Auto Detect resolved model family: {model_family}")
                     
                     # After successful download, create a permanent template
                     # Extract local_path relative to LLM folder or models folder
@@ -667,6 +682,30 @@ class RvLoader_SmartLoader_LM_v2:
                     # Clean up temporary template
                     if temp_template_path.exists():
                         temp_template_path.unlink()
+        
+        # Resolve "Auto Detect" family now that model_path is available
+        # Uses config.json from downloaded/local model to detect actual architecture
+        if model_family == "Auto Detect":
+            from ..core.smartlm_types import get_model_family_from_name
+            detected_family = get_model_family_from_name(model_path)
+            model_family = detected_family.value
+            log.msg(_LOG_PREFIX, f"Auto Detect resolved model family: {model_family}")
+            
+            # Run Florence task resolution if auto-detected as Florence
+            if model_family == "Florence":
+                task_dict = MODEL_CONFIGS.get("_task_dict", {})
+                from ..core.smartlm_templates import resolve_florence_machine_key
+                new_tasks = []
+                for t in tasks_to_run:
+                    if isinstance(t, str):
+                        mk = resolve_florence_machine_key(t)
+                        new_tasks.append(mk)
+                    else:
+                        raise RuntimeError("Invalid task type when resolving Florence task: expected string")
+                tasks_to_run = new_tasks
+                if isinstance(task, str):
+                    task = resolve_florence_machine_key(task)
+                task_family, task_name = parse_task(task)
         
         # Build mmproj path for GGUF vision models (Qwen, LLaVA, Mistral with vision)
         # mmproj_file = resolved local path (for loading)
@@ -2241,7 +2280,7 @@ class RvLoader_SmartLoader_LM_v2:
             # This calls the C-level cleanup functions (clip_free, llama_free)
             if is_gguf:
                 from ..core.smartlm_gguf import cleanup_gguf_model, cleanup_chat_handler_vision
-                from ..core.smartlm_base_v2 import clear_gguf_cache, is_gguf_cache_empty
+                from ..core.smartlm_base import clear_gguf_cache, is_gguf_cache_empty
                 log.info(_LOG_PREFIX, "Cleaning up GGUF model and chat_handler...")
                 
                 # Check if model is in cache (keep_model_loaded=True case)
@@ -2275,7 +2314,7 @@ class RvLoader_SmartLoader_LM_v2:
             # NOTE: Don't move to CPU - it's very slow for large models (10-30+ seconds for 7B+)
             # Instead, clear cached states and let GC + CUDA empty_cache() handle VRAM cleanup
             if is_transformers:
-                from ..core.smartlm_base_v2 import clear_transformers_cache, is_transformers_cache_empty
+                from ..core.smartlm_base import clear_transformers_cache, is_transformers_cache_empty
                 log.info(_LOG_PREFIX, "Cleaning up Transformers model...")
                 
                 if not is_transformers_cache_empty():

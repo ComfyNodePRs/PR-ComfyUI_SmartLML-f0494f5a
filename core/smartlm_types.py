@@ -13,7 +13,7 @@
 # SmartLM Types - Core Enums and Type Definitions
 #
 # Single source of truth for all SmartLM enums and type-related functions.
-# Used by smartlm_base_v2.py and related modules.
+# Used by smartlm_base.py and related modules.
 
 from enum import Enum
 from typing import List, Dict
@@ -46,6 +46,7 @@ class ModelType(Enum):
 
 class ModelFamily(Enum):
     # Model families for UI categorization
+    AUTO_DETECT = "Auto Detect"  # Auto-detect from config.json after download
     MISTRAL = "Mistral"
     QWEN = "Qwen"
     FLORENCE = "Florence"
@@ -117,6 +118,7 @@ METHOD_SUPPORT_V2 = {
 
 def get_model_family_list() -> List[str]:
     # Get list of all model family names for UI dropdown.
+    # "Auto Detect" is always first - detects family from config.json after download.
     # Note: All families are shown regardless of transformers version.
     # Users get clear error messages at runtime for incompatible combinations.
     return [family.value for family in ModelFamily]

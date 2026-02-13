@@ -19,7 +19,7 @@
 # - llama-cpp-python availability
 # - Temporary file cleanup
 #
-# Used by both smartlm_base.py (v1) and smartlm_base_v2.py.
+# Used by the SmartLM core loader and related modules (device/VRAM helpers).
 
 import gc
 import torch

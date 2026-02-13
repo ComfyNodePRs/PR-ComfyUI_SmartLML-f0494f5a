@@ -18,7 +18,7 @@
 # - Prompt configuration loading
 # - Template field updates (local_path, vram_requirement, mmproj_path)
 #
-# Used by both smartlm_base.py (v1) and smartlm_base_v2.py.
+# Used by the SmartLM core loader and related modules (shared template utilities).
 
 import json
 import os

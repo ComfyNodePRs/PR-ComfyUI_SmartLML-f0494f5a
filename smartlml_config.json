@@ -11,7 +11,7 @@
   "dev_mode": false,
   "log_level": "info",
   "llm_models_path": "LLM",
-  "llm_models_absolute_path": "/mnt/daten/AI/models/LLM",
+  "llm_models_absolute_path": "/mnt/data/AI/models/LLM",
   "retry_download_attempts": 2,
   "hf_token": ""
 }

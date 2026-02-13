@@ -815,6 +815,382 @@ def filter_models_by_method_and_family(
 
 
 # ============================================================================
+# Unified VLM Loader (Qwen, Mistral, and compatible models)
+# ============================================================================
+
+def _detect_vlm_model_type(config_data: dict) -> 'ModelType':
+    # Detect ModelType from a model's config.json data.
+    #
+    # Uses model_type and architectures fields to determine the correct
+    # ModelType for generation routing.
+    #
+    # Args:
+    #     config_data: Parsed config.json dict from the model directory
+    #
+    # Returns:
+    #     ModelType enum value (QWENVL, MISTRAL3, LLAVA, MLLAMA, or QWENVL as fallback)
+    from .smartlm_types import ModelType
+
+    model_type = config_data.get("model_type", "").lower()
+    architectures = config_data.get("architectures", [])
+    arch_str = architectures[0].lower() if architectures else ""
+
+    if "qwen" in model_type or "qwen" in arch_str:
+        return ModelType.QWENVL
+    elif any(k in model_type for k in ("mistral", "ministral", "pixtral")) or \
+         any(k in arch_str for k in ("mistral", "ministral", "pixtral")):
+        return ModelType.MISTRAL3
+    elif "mllama" in model_type or "mllama" in arch_str:
+        return ModelType.MLLAMA
+    elif "llava" in model_type or "llava" in arch_str:
+        return ModelType.LLAVA
+    elif "florence" in model_type or "florence" in arch_str:
+        return ModelType.FLORENCE2
+    else:
+        # Unknown VLM architecture - QWENVL uses the most generic loading pattern
+        log.debug(_LOG_PREFIX, f"  Unknown VLM type (model_type='{model_type}', arch='{arch_str}'), defaulting to QWENVL")
+        return ModelType.QWENVL
+
+
+def _load_vlm_transformers(
+    model_path: str,
+    quantization: str,
+    attn_impl: str,
+    is_prequantized: bool,
+    quant_type: str,
+    keep_model_loaded: bool,
+    resolved_quantization: str,
+    resolved_attention: str,
+    **kwargs
+) -> tuple:
+    # Unified Transformers loader for vision-language models.
+    #
+    # Handles Qwen VL, Mistral VL, and any model using the AutoModelForVision2Seq
+    # pattern. Replaces the separate Qwen and Mistral loading blocks with a single
+    # config-driven loader that detects model-specific quirks from config.json.
+    #
+    # Quirk handling:
+    #   - Mistral config patching (transformers < 5.0): model_type/tie_word_embeddings fixes
+    #   - FP8: FineGrainedFP8Config for transformers 5.0+, error for older versions
+    #   - Tokenizer fixes: TokenizersBackend → PreTrainedTokenizerFast
+    #   - Chat template fallback: Copy from tokenizer if processor is missing it
+    #
+    # Args:
+    #     model_path: Path to local model directory
+    #     quantization: Resolved quantization mode (4bit, 8bit, fp16, bf16, fp32, auto)
+    #     attn_impl: Attention implementation (flash_attention_2, sdpa, eager, or None)
+    #     is_prequantized: Whether model is pre-quantized (detected earlier)
+    #     quant_type: Pre-quantization type (fp8, gptq, awq, etc.)
+    #     keep_model_loaded: Whether to cache model for reuse
+    #     resolved_quantization: Original quantization for cache key
+    #     resolved_attention: Original attention mode for cache key
+    #     **kwargs: Additional options (use_torch_compile, etc.)
+    #
+    # Returns:
+    #     Tuple of (model, processor, ModelType)
+    import transformers
+    import json
+    from pathlib import Path
+
+    model_name = Path(model_path).name
+    config_path = Path(model_path) / "config.json"
+    config_data = {}
+
+    # Read config.json for architecture detection and quirk handling
+    if config_path.exists():
+        try:
+            config_data = json.loads(config_path.read_text(encoding='utf-8'))
+        except Exception as e:
+            log.debug(_LOG_PREFIX, f"  Could not read config.json: {e}")
+
+    # Detect model type for quirk handling and return value
+    model_type_result = _detect_vlm_model_type(config_data)
+    config_model_type = config_data.get("model_type", "").lower()
+    is_mistral_type = any(k in config_model_type for k in ("mistral", "ministral", "pixtral"))
+
+    # ================================================================
+    # Step 1: Resolve model class from config.json architectures
+    # ================================================================
+    ModelClass = None
+
+    # Try AutoModelForVision2Seq first (transformers < 5.0)
+    try:
+        from transformers import AutoModelForVision2Seq
+        ModelClass = AutoModelForVision2Seq
+        log.debug(_LOG_PREFIX, "  Using AutoModelForVision2Seq")
+    except ImportError:
+        # transformers >= 5.0: resolve from config.json architectures
+        architectures = config_data.get("architectures", [])
+        if architectures:
+            class_name = architectures[0]
+
+            # Handle known architecture overrides
+            if class_name == "Mistral3Model":
+                class_name = "Mistral3ForConditionalGeneration"
+                log.debug(_LOG_PREFIX, f"  Override: Mistral3Model -> {class_name} (for generation)")
+
+            try:
+                ModelClass = getattr(transformers, class_name)
+                log.debug(_LOG_PREFIX, f"  Using model class: {class_name}")
+            except AttributeError:
+                log.warning(_LOG_PREFIX, f"Class '{class_name}' not in transformers {transformers.__version__}")
+
+    # Final fallback to AutoModel
+    if ModelClass is None:
+        from transformers import AutoModel
+        ModelClass = AutoModel
+        log.warning(_LOG_PREFIX, "  Using AutoModel fallback (may not support generation)")
+
+    log.msg(_LOG_PREFIX, f"Loading VLM ({ModelClass.__name__}, {quantization}, {attn_impl})")
+
+    # ================================================================
+    # Step 2: FP8 validation
+    # ================================================================
+    is_fp8_model = is_prequantized and quant_type == "fp8"
+    transformers_version = tuple(int(x) for x in transformers.__version__.split('.')[:2])
+    has_native_fp8 = transformers_version >= (5, 0)
+
+    if is_fp8_model and not has_native_fp8:
+        raise ValueError(
+            f"FP8 model '{model_name}' requires transformers >= 5.0 (you have {transformers.__version__}).\n\n"
+            "Options:\n"
+            "  1. Upgrade: pip install transformers>=5.0\n"
+            "  2. Use 'vLLM (Docker)' loading method (recommended for FP8)\n"
+            "  3. Download the non-FP8 version\n"
+            "  4. Use a GGUF quantized version with 'GGUF (llama-cpp-python)' method"
+        )
+    elif is_fp8_model:
+        log.msg(_LOG_PREFIX, f"Loading FP8 model with transformers {transformers.__version__} native support")
+
+    # ================================================================
+    # Step 3: Mistral-specific config patching (transformers < 5.0 only)
+    #
+    # Mistral3/Ministral3 models need config.json patches for transformers < 5.0:
+    #   - text_config.model_type: mistral3/ministral3 → mistral (creates MistralModel backbone)
+    #   - tie_word_embeddings: True → False (prevents accelerate IndexError)
+    # Transformers 5.0+ has native support, so patching is skipped (and would BREAK things).
+    # ================================================================
+    config_backup_path = Path(model_path) / "config.json.smartlm_backup"
+    config_patched = False
+    original_tie_word_embeddings = True
+
+    # Cleanup stale backups from earlier versions
+    if has_native_fp8 and config_backup_path.exists():
+        try:
+            import shutil
+            shutil.move(str(config_backup_path), str(config_path))
+            log.warning(_LOG_PREFIX, "Restored original config.json from backup (was corrupted by earlier patching)")
+        except Exception:
+            pass
+
+    # Read original tie_word_embeddings state (needed for lm_head tying later)
+    if "tie_word_embeddings" in config_data:
+        original_tie_word_embeddings = config_data.get("tie_word_embeddings", True)
+    elif "text_config" in config_data and "tie_word_embeddings" in config_data.get("text_config", {}):
+        original_tie_word_embeddings = config_data["text_config"].get("tie_word_embeddings", True)
+    log.debug(_LOG_PREFIX, f"  Original tie_word_embeddings: {original_tie_word_embeddings}")
+
+    # Only patch for Mistral-type models on transformers < 5.0
+    if is_mistral_type and not has_native_fp8 and config_path.exists():
+        log.debug(_LOG_PREFIX, "  Legacy mode (transformers < 5.0): applying Mistral config patches")
+        try:
+            needs_patch = False
+
+            if "text_config" in config_data:
+                text_model_type = config_data["text_config"].get("model_type", "")
+                if text_model_type in ("mistral3", "ministral3"):
+                    config_data["text_config"]["model_type"] = "mistral"
+                    needs_patch = True
+                    log.debug(_LOG_PREFIX, f"  Patching text_config.model_type: {text_model_type} -> mistral")
+
+                if config_data["text_config"].get("tie_word_embeddings", True):
+                    config_data["text_config"]["tie_word_embeddings"] = False
+                    needs_patch = True
+                    log.debug(_LOG_PREFIX, "  Patching text_config.tie_word_embeddings: False")
+
+            if config_data.get("tie_word_embeddings", True):
+                config_data["tie_word_embeddings"] = False
+                needs_patch = True
+                log.debug(_LOG_PREFIX, "  Patching tie_word_embeddings: False")
+
+            if needs_patch:
+                import shutil
+                shutil.copy(config_path, config_backup_path)
+                config_path.write_text(json.dumps(config_data, indent=2))
+                config_patched = True
+                log.debug(_LOG_PREFIX, f"  Config backed up to: {config_backup_path.name}")
+        except Exception as e:
+            log.debug(_LOG_PREFIX, f"  Could not patch config: {e}")
+    elif is_mistral_type and has_native_fp8:
+        log.debug(_LOG_PREFIX, "  Transformers 5.0+ detected: skipping Mistral config patches (native support)")
+
+    # Fix tokenizer_config.json if it has invalid tokenizer class (applies to all models)
+    tokenizer_config_path = Path(model_path) / "tokenizer_config.json"
+    if tokenizer_config_path.exists():
+        try:
+            tokenizer_data = json.loads(tokenizer_config_path.read_text())
+            if tokenizer_data.get("tokenizer_class") == "TokenizersBackend":
+                tokenizer_data["tokenizer_class"] = "PreTrainedTokenizerFast"
+                tokenizer_config_path.write_text(json.dumps(tokenizer_data, indent=2))
+                log.debug(_LOG_PREFIX, "  Fixed tokenizer_class: TokenizersBackend -> PreTrainedTokenizerFast")
+        except Exception:
+            pass
+
+    # ================================================================
+    # Step 4: Build load kwargs and load model
+    # ================================================================
+    load_kwargs = {
+        "low_cpu_mem_usage": True,
+        "trust_remote_code": True,
+    }
+    if attn_impl:
+        load_kwargs["attn_implementation"] = attn_impl
+
+    log.debug(_LOG_PREFIX, f"  quantization={quantization}, ModelClass={ModelClass.__name__}, is_fp8={is_fp8_model}")
+
+    try:
+        if quantization == "4bit":
+            from transformers import BitsAndBytesConfig
+            import tempfile
+
+            # VRAM management for large models - use free VRAM with buffer
+            torch.cuda.empty_cache()
+            gc.collect()
+            free_vram_bytes = torch.cuda.mem_get_info()[0]
+            free_vram_gb = max(1, (free_vram_bytes / (1024**3)) - 2.0)
+
+            offload_dir = os.path.join(tempfile.gettempdir(), "smartlm_offload")
+            os.makedirs(offload_dir, exist_ok=True)
+
+            load_kwargs["device_map"] = "auto"
+            load_kwargs["max_memory"] = {0: f"{free_vram_gb:.1f}GiB", "cpu": "48GiB"}
+            load_kwargs["offload_folder"] = offload_dir
+            load_kwargs["offload_state_dict"] = True
+            load_kwargs["quantization_config"] = BitsAndBytesConfig(
+                load_in_4bit=True,
+                bnb_4bit_compute_dtype=torch.float16,
+                bnb_4bit_quant_type="nf4",
+                bnb_4bit_use_double_quant=True,
+            )
+            log.msg(_LOG_PREFIX, f"Loading 4bit model (max GPU: {free_vram_gb:.1f}GB free, offload enabled)")
+            model = ModelClass.from_pretrained(model_path, **load_kwargs)
+
+        elif quantization == "8bit":
+            from transformers import BitsAndBytesConfig
+            import tempfile
+
+            torch.cuda.empty_cache()
+            gc.collect()
+            free_vram_bytes = torch.cuda.mem_get_info()[0]
+            free_vram_gb = max(1, (free_vram_bytes / (1024**3)) - 2.0)
+
+            offload_dir = os.path.join(tempfile.gettempdir(), "smartlm_offload")
+            os.makedirs(offload_dir, exist_ok=True)
+
+            load_kwargs["device_map"] = "auto"
+            load_kwargs["max_memory"] = {0: f"{free_vram_gb:.1f}GiB", "cpu": "48GiB"}
+            load_kwargs["offload_folder"] = offload_dir
+            load_kwargs["offload_state_dict"] = True
+            load_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
+            log.msg(_LOG_PREFIX, f"Loading 8bit model (max GPU: {free_vram_gb:.1f}GB free, offload enabled)")
+            model = ModelClass.from_pretrained(model_path, **load_kwargs)
+
+        elif is_fp8_model:
+            # FP8 requires transformers 5.0+ (validated in Step 2)
+            try:
+                from transformers import FineGrainedFP8Config
+                load_kwargs["device_map"] = "auto"
+                load_kwargs["quantization_config"] = FineGrainedFP8Config(dequantize=True)
+                log.msg(_LOG_PREFIX, "Loading FP8 with dequantize=True (BF16 conversion)")
+                model = ModelClass.from_pretrained(model_path, **load_kwargs)
+            except ImportError:
+                # Fallback: load FP8 natively without explicit config
+                load_kwargs["device_map"] = "auto"
+                log.msg(_LOG_PREFIX, "FineGrainedFP8Config not available, loading FP8 natively")
+                model = ModelClass.from_pretrained(model_path, **load_kwargs)
+
+        else:
+            # Non-quantized: auto/fp16/bf16/fp32
+            dtype_map = {
+                "fp16": torch.float16,
+                "bf16": torch.bfloat16,
+                "fp32": torch.float32,
+                "auto": "auto",
+            }
+            load_kwargs["device_map"] = "auto"
+            load_kwargs[dtype_kwarg()] = dtype_map.get(quantization, "auto")
+            log.debug(_LOG_PREFIX, f"  Loading with device_map=auto, dtype={load_kwargs[dtype_kwarg()]}")
+            model = ModelClass.from_pretrained(model_path, **load_kwargs)
+
+        log.debug(_LOG_PREFIX, "  Model loaded successfully")
+
+        # Manual lm_head tying — ONLY for Mistral with legacy config patching
+        # When we patched tie_word_embeddings=False, the checkpoint doesn't include
+        # lm_head.weight, so we must tie it manually to embed_tokens.weight.
+        # Transformers 5.0+ handles this natively, so skip.
+        if config_patched and original_tie_word_embeddings:
+            if hasattr(model, 'lm_head') and hasattr(model, 'model'):
+                if hasattr(model.model, 'language_model') and hasattr(model.model.language_model, 'embed_tokens'):
+                    model.lm_head.weight = model.model.language_model.embed_tokens.weight
+                    log.debug(_LOG_PREFIX, "  Manually tied lm_head.weight to embed_tokens.weight (legacy mode)")
+        elif has_native_fp8 and is_mistral_type:
+            log.debug(_LOG_PREFIX, "  Transformers 5.0+ handles tie_word_embeddings natively, skipping manual tying")
+
+    except Exception as e:
+        log.error(_LOG_PREFIX, f"ERROR loading VLM model: {e}")
+        import traceback
+        traceback.print_exc()
+        raise
+    finally:
+        # Restore original config if we patched it
+        if config_patched and config_backup_path.exists():
+            try:
+                import shutil
+                shutil.move(str(config_backup_path), str(config_path))
+                log.debug(_LOG_PREFIX, "  Restored original config.json")
+            except Exception:
+                pass
+
+    # ================================================================
+    # Step 5: Load processor
+    # ================================================================
+    from transformers import AutoProcessor
+    processor = AutoProcessor.from_pretrained(model_path)
+    log.debug(_LOG_PREFIX, f"  Using AutoProcessor: {type(processor).__name__}")
+
+    # Chat template fallback from tokenizer (useful for all models)
+    if not hasattr(processor, 'chat_template') or processor.chat_template is None:
+        try:
+            from transformers import AutoTokenizer
+            tokenizer = AutoTokenizer.from_pretrained(model_path)
+            if hasattr(tokenizer, 'chat_template') and tokenizer.chat_template:
+                processor.chat_template = tokenizer.chat_template
+                log.debug(_LOG_PREFIX, "  Copied chat_template from tokenizer to processor")
+        except Exception:
+            pass
+
+    # ================================================================
+    # Step 6: torch.compile + caching
+    # ================================================================
+    use_torch_compile = kwargs.get('use_torch_compile', False)
+    is_quantized = quantization in ["4bit", "8bit"] or is_fp8_model
+    if use_torch_compile and not is_quantized and torch.cuda.is_available():
+        try:
+            model = torch.compile(model, mode="reduce-overhead")
+            log.msg(_LOG_PREFIX, "✓ Applied torch.compile optimization")
+        except Exception as e:
+            log.warning(_LOG_PREFIX, f"torch.compile failed: {e}")
+    elif use_torch_compile and is_quantized:
+        log.debug(_LOG_PREFIX, "  torch.compile skipped (not compatible with quantization)")
+
+    if keep_model_loaded:
+        cache_key = get_transformers_cache_key(model_path, resolved_quantization, resolved_attention)
+        set_cached_transformers_model(cache_key, model, processor, model_type_result)
+
+    return model, processor, model_type_result
+
+
+# ============================================================================
 # v2-Specific Model Loading
 # ============================================================================
 
@@ -1001,6 +1377,14 @@ def load_model_with_backend(
     except ValueError as e:
         raise ValueError(f"Invalid loading method or family: {e}")
     
+    # Resolve Auto Detect if it wasn't resolved upstream (safety fallback)
+    was_auto_detect = family == ModelFamily.AUTO_DETECT
+    if was_auto_detect:
+        from .smartlm_types import get_model_family_from_name
+        family = get_model_family_from_name(model_path)
+        model_family = family.value
+        log.msg(_LOG_PREFIX, f"Auto Detect resolved in backend: {model_family}")
+    
     # Check if combination is supported (METHOD_SUPPORT_V2 maps method -> list of families)
     supported_families = METHOD_SUPPORT_V2.get(method, [])
     if family not in supported_families:
@@ -1010,6 +1394,21 @@ def load_model_with_backend(
             raise ValueError(f"Florence is not compatible with Transformers v5+. Please use Transformers v4.x or wait for Florence v3 support.")
         elif family == ModelFamily.MISTRAL and method == LoadingMethod.TRANSFORMERS and not MISTRAL3_TRANSFORMERS_COMPATIBLE:
             raise ValueError(f"Mistral3 requires Transformers v5+ for Transformers backend. Use vLLM (Docker) or upgrade Transformers.")
+        elif was_auto_detect:
+            # Auto Detect resolved to a family unsupported by the chosen method.
+            # Fall back to Transformers which supports all families (vision included).
+            # This preserves vision capabilities for detected VLMs (Qwen VL, LLaVA, etc.)
+            # instead of forcing LLM_TEXT which would lose vision support.
+            log.warning(_LOG_PREFIX, f"Auto Detect: {model_family} not supported with {loading_method}, "
+                        f"falling back to Transformers")
+            method = LoadingMethod.TRANSFORMERS
+            loading_method = method.value
+            # Keep detected family - only override if also unsupported by Transformers
+            transformers_families = METHOD_SUPPORT_V2.get(LoadingMethod.TRANSFORMERS, [])
+            if family not in transformers_families:
+                log.warning(_LOG_PREFIX, f"  {model_family} also unsupported by Transformers, using LLM (Text-Only)")
+                family = ModelFamily.LLM_TEXT
+                model_family = family.value
         else:
             raise ValueError(f"{model_family} is not supported with {loading_method}")
     
@@ -1986,146 +2385,19 @@ def load_model_with_backend(
                 estimated_size_gb=model_size_gb,
             )
         
-        if family == ModelFamily.QWEN:
-            # Load Qwen VL with transformers
-            from transformers import AutoProcessor
-            import transformers
-            
-            log.msg(_LOG_PREFIX, f"Loading Qwen VL ({quantization}, {attn_impl})")
-            
-            # Auto-detect the correct model class
-            # This handles both Qwen2.5-VL (Qwen2_5_VLForConditionalGeneration) and
-            # Qwen3-VL (Qwen3VLForConditionalGeneration) automatically
-            from transformers import AutoConfig
-            import transformers
-            
-            QwenVLModelClass = None
-            
-            # Try AutoModelForVision2Seq first (transformers < 5.0)
-            try:
-                from transformers import AutoModelForVision2Seq
-                QwenVLModelClass = AutoModelForVision2Seq
-                log.debug(_LOG_PREFIX, "  Using AutoModelForVision2Seq")
-            except ImportError:
-                # For transformers >= 5.0, load the specific class from config
-                try:
-                    config = AutoConfig.from_pretrained(model_path)
-                    if config.architectures:
-                        class_name = config.architectures[0]
-                        log.debug(_LOG_PREFIX, f"  Detected architecture: {class_name}")
-                        
-                        # Import the specific class (e.g., Qwen3VLForConditionalGeneration)
-                        try:
-                            QwenVLModelClass = getattr(transformers, class_name)
-                            log.debug(_LOG_PREFIX, f"  Using {class_name}")
-                        except AttributeError:
-                            log.warning(_LOG_PREFIX, f"  Class '{class_name}' not found in transformers {transformers.__version__}")
-                except Exception as e:
-                    log.debug(_LOG_PREFIX, f"  Could not read config: {e}")
-            
-            # Final fallback to AutoModel (may not have generate method)
-            if QwenVLModelClass is None:
-                from transformers import AutoModel
-                QwenVLModelClass = AutoModel
-                log.warning(_LOG_PREFIX, "  Using AutoModel fallback (may not support generation)")
-            
-            # model_path should already be verified/downloaded by ensure_model_path
-            # Build common kwargs for from_pretrained
-            load_kwargs = {"low_cpu_mem_usage": True}
-            if attn_impl:
-                load_kwargs["attn_implementation"] = attn_impl
-            
-            # Check if this is an FP8 pre-quantized model (needs device_map="auto")
-            is_fp8_model = is_prequantized and quant_type == "fp8"
-            
-            # For FP8 models: Check if checkpoint has separate lm_head.weight
-            # If yes, we need to disable tie_word_embeddings to load it correctly
-            fp8_has_separate_lm_head = False
-            if is_fp8_model:
-                try:
-                    from safetensors import safe_open
-                    safetensor_files = [f for f in os.listdir(model_path) if f.endswith('.safetensors')]
-                    for sf in safetensor_files:
-                        with safe_open(os.path.join(model_path, sf), framework='pt') as f:
-                            if 'lm_head.weight' in list(f.keys()):
-                                fp8_has_separate_lm_head = True
-                                log.debug(_LOG_PREFIX, "  FP8 model has separate lm_head.weight in checkpoint")
-                                break
-                except Exception as e:
-                    log.debug(_LOG_PREFIX, f"  Could not check for lm_head.weight: {e}")
-            
-            # Determine dtype and load config
-            if quantization == "4bit":
-                from transformers import BitsAndBytesConfig
-                load_kwargs["quantization_config"] = BitsAndBytesConfig(
-                    load_in_4bit=True,
-                    bnb_4bit_compute_dtype=torch.float16,
-                    bnb_4bit_quant_type="nf4",
-                    bnb_4bit_use_double_quant=True,
-                )
-                load_kwargs["device_map"] = {"": 0}  # All to GPU 0
-                model = QwenVLModelClass.from_pretrained(model_path, **load_kwargs)
-            elif quantization == "8bit":
-                from transformers import BitsAndBytesConfig
-                load_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
-                load_kwargs["device_map"] = {"": 0}  # All to GPU 0
-                model = QwenVLModelClass.from_pretrained(model_path, **load_kwargs)
-            elif is_fp8_model:
-                # FP8 pre-quantized models are NOT supported by Transformers v4.x!
-                # From HuggingFace model page: "Currently, Transformers does not support
-                # loading these weights directly. We recommend deploying using vLLM or SGLang."
-                #
-                # The FP8 format uses fine-grained quantization with scale factors that
-                # transformers cannot handle correctly - mixed dtypes cause runtime errors.
-                #
-                # From HuggingFace model page: "Currently, Transformers does not support
-                # loading these weights directly. We recommend deploying using vLLM or SGLang."
-                #
-                # SOLUTION: Use vLLM or SGLang backend for FP8 models
-                log.error(_LOG_PREFIX, "FP8 models are NOT supported by Transformers!")
-                log.error(_LOG_PREFIX, "HuggingFace explicitly states: 'Transformers does not support loading these weights directly'")
-                raise RuntimeError(
-                    f"FP8 pre-quantized models cannot be loaded with Transformers.\n\n"
-                    "From the model page: 'Currently, Transformers does not support loading these weights directly.\n"
-                    "We recommend deploying using vLLM or SGLang.'\n\n"
-                    "Solutions:\n"
-                    "  1. Change loading_method to 'vLLM (Docker)' or 'SGLang (Docker)'\n"
-                    "  2. Or use the non-FP8 version (e.g., Qwen3-VL-2B-Instruct instead of Qwen3-VL-2B-Instruct-FP8)"
-                )
-            else:
-                # auto/fp16/bf16/fp32 - use device_map="auto" for proper GPU placement
-                dtype_map = {
-                    "fp16": torch.float16,
-                    "bf16": torch.bfloat16,
-                    "fp32": torch.float32,
-                    "auto": "auto",
-                }
-                load_kwargs[dtype_kwarg()] = dtype_map.get(quantization, "auto")
-                load_kwargs["device_map"] = "auto"  # Use auto for consistent GPU placement
-                log.debug(_LOG_PREFIX, f"  Loading model with device_map=auto, dtype={load_kwargs[dtype_kwarg()]}...")
-                model = QwenVLModelClass.from_pretrained(model_path, **load_kwargs)
-            
-            processor = AutoProcessor.from_pretrained(model_path)
-            
-            # Apply torch.compile if requested (non-quantized only)
-            # FP8 models are also pre-quantized, so skip torch.compile for them too
-            use_torch_compile = kwargs.get('use_torch_compile', False)
-            is_quantized = quantization in ["4bit", "8bit"] or is_fp8_model
-            if use_torch_compile and not is_quantized and torch.cuda.is_available():
-                try:
-                    model = torch.compile(model, mode="reduce-overhead")
-                    log.msg(_LOG_PREFIX, "✓ Applied torch.compile optimization")
-                except Exception as e:
-                    log.warning(_LOG_PREFIX, f"torch.compile failed: {e}")
-            elif use_torch_compile and is_quantized:
-                log.debug(_LOG_PREFIX, "  torch.compile skipped (not compatible with quantization/FP8)")
-            
-            # Cache model if keep_model_loaded is enabled
-            if keep_model_loaded:
-                cache_key = get_transformers_cache_key(model_path, resolved_quantization, resolved_attention)
-                set_cached_transformers_model(cache_key, model, processor, ModelType.QWENVL)
-            
-            return model, processor, ModelType.QWENVL
+        if family in (ModelFamily.QWEN, ModelFamily.MISTRAL):
+            # Unified VLM loader for Qwen VL and Mistral VL
+            return _load_vlm_transformers(
+                model_path=model_path,
+                quantization=quantization,
+                attn_impl=attn_impl,
+                is_prequantized=is_prequantized,
+                quant_type=quant_type,
+                keep_model_loaded=keep_model_loaded,
+                resolved_quantization=resolved_quantization,
+                resolved_attention=resolved_attention,
+                **kwargs
+            )
         
         elif family == ModelFamily.FLORENCE:
             # Load Florence-2 with transformers
@@ -2180,326 +2452,6 @@ def load_model_with_backend(
                 set_cached_transformers_model(cache_key, model, processor, ModelType.FLORENCE2)
             
             return model, processor, ModelType.FLORENCE2
-        
-        elif family == ModelFamily.MISTRAL:
-            # Load Mistral VL with transformers
-            from transformers import AutoProcessor
-            import transformers
-            import json
-            
-            log.msg(_LOG_PREFIX, f"Loading Mistral VL ({quantization}, {attn_impl})")
-            
-            # Dynamic model class loading from config.json architectures field
-            MistralModelClass = None
-            
-            # Try AutoModelForVision2Seq first (transformers < 5.0)
-            try:
-                from transformers import AutoModelForVision2Seq
-                MistralModelClass = AutoModelForVision2Seq
-                log.debug(_LOG_PREFIX, "  Using AutoModelForVision2Seq")
-            except ImportError:
-                # For transformers >= 5.0, load specific class from config
-                config_path = Path(model_path) / "config.json"
-                
-                if config_path.exists():
-                    try:
-                        config_data = json.loads(config_path.read_text(encoding='utf-8'))
-                        architectures = config_data.get("architectures", [])
-                        
-                        if architectures:
-                            class_name = architectures[0]  # e.g., "Mistral3ForConditionalGeneration"
-                            
-                            # IMPORTANT: For generation, we need the "ForConditionalGeneration" class
-                            # The base "Mistral3Model" doesn't have embed_tokens attribute directly
-                            if class_name == "Mistral3Model":
-                                class_name = "Mistral3ForConditionalGeneration"
-                                log.debug(_LOG_PREFIX, f"  Overriding Mistral3Model -> Mistral3ForConditionalGeneration (for generation)")
-                            
-                            try:
-                                MistralModelClass = getattr(transformers, class_name)
-                                log.debug(_LOG_PREFIX, f"  Using model class: {class_name}")
-                            except AttributeError:
-                                log.warning(_LOG_PREFIX, f"Class '{class_name}' not in transformers v{transformers.__version__}")
-                                if "mistral3" in class_name.lower():
-                                    log.warning(_LOG_PREFIX, "Mistral3 models require transformers >= 5.0")
-                    except Exception as e:
-                        log.debug(_LOG_PREFIX, f"  Could not read config.json: {e}")
-            
-            # Final fallback to AutoModel if all else fails
-            if MistralModelClass is None:
-                from transformers import AutoModel
-                MistralModelClass = AutoModel
-                log.warning(_LOG_PREFIX, "  Using AutoModel fallback (may not support generation)")
-            
-            # Check for FP8 model - reuse result from earlier detect_prequantized_model()
-            # quant_type is already available from the detection done at start of TRANSFORMERS block
-            is_fp8_model = (quant_type == "fp8")
-            
-            # Check transformers version - v5+ supports FP8 natively
-            transformers_version = tuple(int(x) for x in transformers.__version__.split('.')[:2])
-            has_native_fp8 = transformers_version >= (5, 0)
-            
-            # FP8 models require transformers v5+ for native support
-            if is_fp8_model and not has_native_fp8:
-                model_name = Path(model_path).name
-                raise ValueError(
-                    f"FP8 model '{model_name}' requires transformers >= 5.0 (you have {transformers.__version__}).\n\n"
-                    f"Options:\n"
-                    f"  1. Upgrade transformers: pip install transformers>=5.0\n"
-                    f"  2. Use 'vLLM (Docker)' loading method (recommended for FP8)\n"
-                    f"  3. Download the non-FP8 version: mistralai/Mistral-Small-3.1-24B-Instruct-2503\n"
-                    f"     or mistralai/Ministral-3B-Instruct (regular bf16/fp16)\n"
-                    f"  4. Use a GGUF quantized version with 'GGUF (llama-cpp-python)' method"
-                )
-            elif is_fp8_model and has_native_fp8:
-                log.msg(_LOG_PREFIX, f"Loading FP8 model with transformers {transformers.__version__} native support")
-            
-            # Config patching for Mistral3 models - ONLY needed for transformers < 5.0
-            # Transformers 5.0+ has native support for mistral3/ministral3 model types
-            # Patching the config with v5+ actually BREAKS the model architecture!
-            config_backup_path = Path(model_path) / "config.json.smartlm_backup"
-            config_patched = False
-            original_tie_word_embeddings = True  # Default: assume tied (most common case)
-            
-            # CLEANUP: If a backup exists but we're using transformers 5.0+, restore it
-            # This fixes models that were corrupted by earlier versions of this code
-            if has_native_fp8 and config_backup_path.exists():
-                try:
-                    import shutil
-                    shutil.move(str(config_backup_path), str(config_path))
-                    log.warning(_LOG_PREFIX, "Restored original config.json from backup (was corrupted by earlier patching)")
-                except Exception as e:
-                    log.debug(_LOG_PREFIX, f"  Could not restore backup: {e}")
-            
-            # Read original tie_word_embeddings state (needed for lm_head tying later)
-            if config_path.exists():
-                try:
-                    config_data = json.loads(config_path.read_text())
-                    
-                    # CRITICAL: Save original tie_word_embeddings state BEFORE any patching
-                    # Check top-level first (takes precedence), then text_config
-                    if "tie_word_embeddings" in config_data:
-                        original_tie_word_embeddings = config_data.get("tie_word_embeddings", True)
-                    elif "text_config" in config_data and "tie_word_embeddings" in config_data["text_config"]:
-                        original_tie_word_embeddings = config_data["text_config"].get("tie_word_embeddings", True)
-                    log.debug(_LOG_PREFIX, f"  Original tie_word_embeddings: {original_tie_word_embeddings}")
-                except Exception as e:
-                    log.debug(_LOG_PREFIX, f"  Could not read config.json: {e}")
-            
-            # ONLY patch config for transformers < 5.0 (legacy workaround)
-            # For v5.0+ with native mistral3/ministral3 support, skip all patching
-            if not has_native_fp8 and config_path.exists():
-                log.debug(_LOG_PREFIX, "  Legacy mode (transformers < 5.0): applying config patches")
-                try:
-                    config_data = json.loads(config_path.read_text())
-                    needs_patch = False
-                    
-                    # Check text_config for mistral3 or ministral3 - change to "mistral"
-                    # This makes transformers create MistralModel (text-only) for the language backbone
-                    # instead of nested Mistral3Model which causes key mismatches
-                    if "text_config" in config_data:
-                        text_model_type = config_data["text_config"].get("model_type", "")
-                        if text_model_type in ("mistral3", "ministral3"):
-                            config_data["text_config"]["model_type"] = "mistral"
-                            needs_patch = True
-                            log.debug(_LOG_PREFIX, f"  Patching text_config.model_type: {text_model_type} -> mistral")
-                        
-                        # Disable tie_word_embeddings in text_config (causes accelerate IndexError)
-                        if config_data["text_config"].get("tie_word_embeddings", True):
-                            config_data["text_config"]["tie_word_embeddings"] = False
-                            needs_patch = True
-                            log.debug(_LOG_PREFIX, "  Patching text_config.tie_word_embeddings: False")
-                    
-                    # Also disable tie_word_embeddings at top level
-                    if config_data.get("tie_word_embeddings", True):
-                        config_data["tie_word_embeddings"] = False
-                        needs_patch = True
-                        log.debug(_LOG_PREFIX, "  Patching tie_word_embeddings: False")
-                    
-                    if needs_patch:
-                        import shutil
-                        shutil.copy(config_path, config_backup_path)
-                        config_path.write_text(json.dumps(config_data, indent=2))
-                        config_patched = True
-                        log.debug(_LOG_PREFIX, f"  Config backed up to: {config_backup_path.name}")
-                except Exception as e:
-                    log.debug(_LOG_PREFIX, f"  Could not patch config: {e}")
-            else:
-                log.debug(_LOG_PREFIX, "  Transformers 5.0+ detected: skipping config patches (native support)")
-            
-            # Fix tokenizer_config.json if it has invalid tokenizer class
-            tokenizer_config_path = Path(model_path) / "tokenizer_config.json"
-            if tokenizer_config_path.exists():
-                try:
-                    tokenizer_data = json.loads(tokenizer_config_path.read_text())
-                    tokenizer_class = tokenizer_data.get("tokenizer_class", "")
-                    # TokenizersBackend is not a valid class - use PreTrainedTokenizerFast
-                    if tokenizer_class == "TokenizersBackend":
-                        tokenizer_data["tokenizer_class"] = "PreTrainedTokenizerFast"
-                        tokenizer_config_path.write_text(json.dumps(tokenizer_data, indent=2))
-                        log.debug(_LOG_PREFIX, "  Patching tokenizer_class: TokenizersBackend -> PreTrainedTokenizerFast")
-                except Exception as e:
-                    log.debug(_LOG_PREFIX, f"  Could not patch tokenizer config: {e}")
-            
-            # Build common kwargs - matching official HuggingFace Mistral3 examples
-            # Official: AutoModelForImageTextToText.from_pretrained(checkpoint, device_map="auto", torch_dtype=torch.bfloat16)
-            load_kwargs = {
-                "trust_remote_code": True,
-            }
-            
-            log.debug(_LOG_PREFIX, f"  quantization={quantization}, MistralModelClass={MistralModelClass.__name__}, is_fp8={is_fp8_model}")
-            
-            # BitsAndBytes quantization requires GPU - weights are quantized on GPU
-            # Note: Vision tower stays in full precision (~1-2GB), only LLM layers get quantized
-            
-            try:
-                if quantization == "4bit":
-                    from transformers import BitsAndBytesConfig
-                    import tempfile
-                    # Use FREE VRAM (not total) for max_memory to prevent OOM
-                    # Leave 2GB buffer for PyTorch overhead and peak quantization memory
-                    torch.cuda.empty_cache()
-                    gc.collect()
-                    free_vram_bytes = torch.cuda.mem_get_info()[0]  # Returns (free, total)
-                    free_vram_gb = max(1, (free_vram_bytes / (1024**3)) - 2.0)  # 2GB buffer for quantization peak
-                    
-                    # Create temp folder for weight offloading during quantization
-                    offload_dir = os.path.join(tempfile.gettempdir(), "smartlm_offload")
-                    os.makedirs(offload_dir, exist_ok=True)
-                    
-                    load_kwargs["device_map"] = "auto"
-                    load_kwargs["max_memory"] = {0: f"{free_vram_gb:.1f}GiB", "cpu": "48GiB"}
-                    load_kwargs["low_cpu_mem_usage"] = True
-                    load_kwargs["offload_folder"] = offload_dir  # Allow disk offload for large models
-                    load_kwargs["offload_state_dict"] = True  # Offload state dict during loading to reduce peak
-                    load_kwargs["quantization_config"] = BitsAndBytesConfig(
-                        load_in_4bit=True,
-                        bnb_4bit_compute_dtype=torch.float16,
-                        bnb_4bit_quant_type="nf4",
-                        bnb_4bit_use_double_quant=True,
-                    )
-                    log.msg(_LOG_PREFIX, f"Loading 4bit model (max GPU: {free_vram_gb:.1f}GB free, offload enabled)")
-                    log.debug(_LOG_PREFIX, f"  load_kwargs: {load_kwargs}")
-                    model = MistralModelClass.from_pretrained(model_path, **load_kwargs)
-                elif quantization == "8bit":
-                    from transformers import BitsAndBytesConfig
-                    import tempfile
-                    torch.cuda.empty_cache()
-                    gc.collect()
-                    free_vram_bytes = torch.cuda.mem_get_info()[0]
-                    free_vram_gb = max(1, (free_vram_bytes / (1024**3)) - 2.0)  # 2GB buffer
-                    
-                    offload_dir = os.path.join(tempfile.gettempdir(), "smartlm_offload")
-                    os.makedirs(offload_dir, exist_ok=True)
-                    
-                    load_kwargs["device_map"] = "auto"
-                    load_kwargs["max_memory"] = {0: f"{free_vram_gb:.1f}GiB", "cpu": "48GiB"}
-                    load_kwargs["low_cpu_mem_usage"] = True
-                    load_kwargs["offload_folder"] = offload_dir
-                    load_kwargs["offload_state_dict"] = True
-                    load_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
-                    log.msg(_LOG_PREFIX, f"Loading 8bit model (max GPU: {free_vram_gb:.1f}GB free, offload enabled)")
-                    log.debug(_LOG_PREFIX, f"  load_kwargs: {load_kwargs}")
-                    model = MistralModelClass.from_pretrained(model_path, **load_kwargs)
-                elif is_fp8_model:
-                    # FP8 model: use device_map="auto" with proper FP8 quantization config
-                    # DO NOT set torch_dtype - this causes partial/broken dequantization!
-                    # Instead, use FineGrainedFP8Config(dequantize=True) for clean BF16 conversion
-                    # or let transformers use native FP8 triton kernels
-                    try:
-                        from transformers import FineGrainedFP8Config
-                        # Dequantize to BF16 for clean inference (recommended by Mistral)
-                        load_kwargs["device_map"] = "auto"
-                        load_kwargs["quantization_config"] = FineGrainedFP8Config(dequantize=True)
-                        log.debug(_LOG_PREFIX, f"  Loading FP8 model with dequantize=True (BF16 conversion)...")
-                        log.debug(_LOG_PREFIX, f"  load_kwargs: {load_kwargs}")
-                        model = MistralModelClass.from_pretrained(model_path, **load_kwargs)
-                    except ImportError:
-                        # Fallback for older transformers - try native FP8 without dtype forcing
-                        load_kwargs["device_map"] = "auto"
-                        log.debug(_LOG_PREFIX, f"  FineGrainedFP8Config not available, loading FP8 natively...")
-                        log.debug(_LOG_PREFIX, f"  load_kwargs: {load_kwargs}")
-                        model = MistralModelClass.from_pretrained(model_path, **load_kwargs)
-                else:
-                    # Non-FP8, non-quantized: use device_map="auto"
-                    dtype_map = {
-                        "fp16": torch.float16,
-                        "bf16": torch.bfloat16,
-                        "fp32": torch.float32,
-                        "auto": torch.bfloat16,
-                    }
-                    load_kwargs["device_map"] = "auto"
-                    load_kwargs[dtype_kwarg()] = dtype_map.get(quantization, torch.bfloat16)
-                    log.debug(_LOG_PREFIX, f"  Loading model with device_map=auto, dtype={load_kwargs[dtype_kwarg()]}...")
-                    log.debug(_LOG_PREFIX, f"  load_kwargs: {load_kwargs}")
-                    model = MistralModelClass.from_pretrained(model_path, **load_kwargs)
-                log.debug(_LOG_PREFIX, f"  Model loaded successfully")
-                
-                # Manual lm_head tying - ONLY for transformers < 5.0 with config patching
-                # Transformers 5.0+ handles tie_word_embeddings correctly, so skip this
-                if not has_native_fp8 and original_tie_word_embeddings:
-                    # ONLY tie if original config had tie_word_embeddings=True AND we patched the config
-                    # - If True: checkpoint doesn't include lm_head.weight, we must tie it manually
-                    # - If False: checkpoint HAS lm_head.weight, do NOT overwrite it (causes gibberish!)
-                    if hasattr(model, 'lm_head') and hasattr(model, 'model'):
-                        if hasattr(model.model, 'language_model') and hasattr(model.model.language_model, 'embed_tokens'):
-                            model.lm_head.weight = model.model.language_model.embed_tokens.weight
-                            log.debug(_LOG_PREFIX, "  Manually tied lm_head.weight to embed_tokens.weight (legacy mode)")
-                elif has_native_fp8:
-                    log.debug(_LOG_PREFIX, "  Transformers 5.0+ handles tie_word_embeddings natively, skipping manual tying")
-                
-            except Exception as e:
-                log.error(_LOG_PREFIX, f"ERROR loading Mistral model: {e}")
-                import traceback
-                traceback.print_exc()
-                raise
-            finally:
-                # Restore original config if we patched it
-                if config_patched and config_backup_path.exists():
-                    try:
-                        import shutil
-                        shutil.move(str(config_backup_path), str(config_path))
-                        log.debug(_LOG_PREFIX, "  Restored original config.json")
-                    except Exception as e:
-                        log.debug(_LOG_PREFIX, f"  Could not restore config backup: {e}")
-            
-            # Load processor for Mistral models
-            # Use AutoProcessor (PixtralProcessor) for image support
-            # MistralCommonBackend doesn't support images in apply_chat_template
-            log.debug(_LOG_PREFIX, "  Loading processor...")
-            from transformers import AutoProcessor, AutoTokenizer
-            processor = AutoProcessor.from_pretrained(model_path)
-            log.debug(_LOG_PREFIX, f"  Using AutoProcessor: {type(processor).__name__}")
-            
-            # Some models don't have chat_template in processor but have it in tokenizer
-            # Copy it over if missing
-            if not hasattr(processor, 'chat_template') or processor.chat_template is None:
-                try:
-                    tokenizer = AutoTokenizer.from_pretrained(model_path)
-                    if hasattr(tokenizer, 'chat_template') and tokenizer.chat_template:
-                        processor.chat_template = tokenizer.chat_template
-                        log.debug(_LOG_PREFIX, "  Copied chat_template from tokenizer to processor")
-                except Exception as e:
-                    log.debug(_LOG_PREFIX, f"  Could not copy chat_template: {e}")
-            
-            # Apply torch.compile if requested (non-quantized only)
-            use_torch_compile = kwargs.get('use_torch_compile', False)
-            is_quantized = quantization in ["4bit", "8bit"]
-            if use_torch_compile and not is_quantized and torch.cuda.is_available():
-                try:
-                    model = torch.compile(model, mode="reduce-overhead")
-                    log.msg(_LOG_PREFIX, "✓ Applied torch.compile optimization")
-                except Exception as e:
-                    log.warning(_LOG_PREFIX, f"torch.compile failed: {e}")
-            elif use_torch_compile and is_quantized:
-                log.debug(_LOG_PREFIX, "  torch.compile skipped (not compatible with quantization)")
-            
-            # Cache model if keep_model_loaded is enabled
-            if keep_model_loaded:
-                cache_key = get_transformers_cache_key(model_path, resolved_quantization, resolved_attention)
-                set_cached_transformers_model(cache_key, model, processor, ModelType.MISTRAL3)
-            
-            return model, processor, ModelType.MISTRAL3
         
         elif family == ModelFamily.LLM_TEXT:
             # Load text-only LLM with transformers
