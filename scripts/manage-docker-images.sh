@@ -63,11 +63,37 @@ check_docker() {
     echo "  Run install-docker-engine.sh first, or visit https://docs.docker.com/engine/install/"
     exit 1
   fi
+  
   if ! docker info &>/dev/null 2>&1; then
-    error "Docker daemon is not running or you lack permissions"
-    echo "  Try: sudo systemctl start docker"
-    echo "  Or:  sudo usermod -aG docker \$USER  (then log out/in)"
-    exit 1
+    # Check if user is in docker group but current shell doesn't have it active
+    if id -nG "$USER" 2>/dev/null | grep -qw docker; then
+      # User is in docker group but needs to activate it
+      info "Docker group membership detected - activating group for this session..."
+      
+      # Re-exec this script with docker group active using sg (similar to newgrp but for single command)
+      if command -v sg &>/dev/null; then
+        exec sg docker -c "$0 $*"
+      else
+        warn "Could not auto-activate docker group (sg command not found)"
+        echo "  Run: newgrp docker"
+        echo "  Then try again, or just log out/in"
+        exit 1
+      fi
+    else
+      # User not in docker group or docker daemon not running
+      error "Docker daemon is not running or you lack permissions"
+      
+      # Check if docker daemon is actually running
+      if ! systemctl is-active --quiet docker 2>/dev/null; then
+        echo "  Docker daemon is not running. Start it with:"
+        echo "    sudo systemctl start docker"
+      else
+        echo "  You are not in the 'docker' group. Add yourself with:"
+        echo "    sudo usermod -aG docker \$USER"
+        echo "  Then log out/in or run: newgrp docker"
+      fi
+      exit 1
+    fi
   fi
 }
 
