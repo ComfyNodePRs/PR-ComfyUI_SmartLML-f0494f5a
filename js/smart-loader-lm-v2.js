@@ -1228,7 +1228,10 @@ app.registerExtension({
                 syncAdvancedOptionsModelType(value);
                 
                 // Don't reset fields if change came from template selection
-                if (!isLoadingFromTemplate) {
+                // Don't reset fields when switching to Auto Detect - user wants to
+                // keep their current template/model/source selections and just let
+                // the backend resolve the family from the model's config.json
+                if (!isLoadingFromTemplate && value !== "Auto Detect") {
                     // Reset template to None - this ensures clean slate for new family
                     // and prevents stale repo_id/mmproj_url from being used
                     if (templateNameWidget) templateNameWidget.value = "None";
