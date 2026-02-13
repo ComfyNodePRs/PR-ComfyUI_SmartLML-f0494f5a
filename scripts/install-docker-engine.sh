@@ -168,12 +168,29 @@ add_docker_repo_and_install() {
     apt)
       # Install Docker's official GPG key and repo (DEB822 format — current method)
       RUN $SUDO install -m 0755 -d /etc/apt/keyrings
-      RUN 'curl -fsSL https://download.docker.com/linux/$(. /etc/os-release; echo "$ID")/gpg | '"$SUDO"' tee /etc/apt/keyrings/docker.asc > /dev/null'
+      
+      # Download Docker GPG key
+      # Handle Ubuntu derivatives (Linux Mint, Pop!_OS, etc.) by using ubuntu repo
+      local DOCKER_ID DOCKER_CODENAME
+      DOCKER_ID=$(. /etc/os-release; echo "$ID")
+      
+      # Check if this is an Ubuntu derivative - use ubuntu repo instead
+      if [ "$DOCKER_ID" = "linuxmint" ] || [ "$DOCKER_ID" = "pop" ] || [ "$DOCKER_ID" = "zorin" ] || [ "$DOCKER_ID" = "elementary" ]; then
+        echo "Detected Ubuntu derivative ($DOCKER_ID) - using Ubuntu Docker repository"
+        DOCKER_ID="ubuntu"
+      elif [ "$DOCKER_ID" != "ubuntu" ] && [ "$DOCKER_ID" != "debian" ]; then
+        # Check if UBUNTU_CODENAME exists (indicates Ubuntu derivative)
+        if grep -q "UBUNTU_CODENAME" /etc/os-release 2>/dev/null; then
+          echo "Detected Ubuntu derivative ($DOCKER_ID) - using Ubuntu Docker repository"
+          DOCKER_ID="ubuntu"
+        fi
+      fi
+      
+      RUN "curl -fsSL https://download.docker.com/linux/${DOCKER_ID}/gpg | $SUDO tee /etc/apt/keyrings/docker.asc > /dev/null"
       RUN $SUDO chmod a+r /etc/apt/keyrings/docker.asc
 
       # Use DEB822 .sources format (modern)
-      local DOCKER_ID DOCKER_CODENAME
-      DOCKER_ID=$(. /etc/os-release; echo "$ID")
+      # For Ubuntu derivatives, use UBUNTU_CODENAME; otherwise use VERSION_CODENAME
       DOCKER_CODENAME=$(. /etc/os-release && echo "${UBUNTU_CODENAME:-${VERSION_CODENAME:-}}")
       if [ -z "$DOCKER_CODENAME" ]; then
         echo "ERROR: Could not determine distro codename from /etc/os-release"
