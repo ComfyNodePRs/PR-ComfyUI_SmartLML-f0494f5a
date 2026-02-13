@@ -407,7 +407,7 @@ def start_ollama_container(
     # Mount Ollama models directory to persist downloaded models
     # This maps models/llm/ollama -> /root/.ollama inside the container
     # Ollama stores models in /root/.ollama/models by default
-    from core.docker_utils import host_path_for_docker
+    from .docker_utils import host_path_for_docker
 
     if ollama_models_dir:
         # Convert to Docker-friendly host path
