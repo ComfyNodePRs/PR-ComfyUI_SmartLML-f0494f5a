@@ -1103,12 +1103,16 @@ def generate_sglang(
         from .smartlm_templates import get_llm_few_shot_examples, get_system_prompt
         LLM_FEW_SHOT_EXAMPLES = get_llm_few_shot_examples()
         
-        config = LLM_FEW_SHOT_EXAMPLES.get(llm_mode, LLM_FEW_SHOT_EXAMPLES.get("direct_chat", {}))
-        if llm_mode not in LLM_FEW_SHOT_EXAMPLES:
-            log.warning(_LOG_PREFIX, f"Mode '{llm_mode}' not found in few-shot config, using direct_chat")
+        config = LLM_FEW_SHOT_EXAMPLES.get(llm_mode)
+        if config:
+            display_name = config.get("display_name", llm_mode)
+        else:
+            # No few-shot entry — derive display name for correct system prompt lookup
+            display_name = llm_mode.replace("_", " ").title()
+            config = {"display_name": display_name, "instruction_template": "", "examples": []}
+            log.debug(_LOG_PREFIX, f"No few-shot config for '{llm_mode}', using task system prompt for '{display_name}'")
         
         # Get system_prompt from prompt_defaults (authoritative source)
-        display_name = config.get("display_name", llm_mode)
         system_prompt = get_system_prompt(display_name)
         if not system_prompt:
             system_prompt = "You are a helpful assistant."

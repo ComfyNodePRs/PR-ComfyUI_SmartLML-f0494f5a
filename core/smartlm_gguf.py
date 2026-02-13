@@ -426,16 +426,22 @@ def _generate_gguf_text(smart_lm_instance, prompt: str, max_tokens: int,
         from .smartlm_templates import get_llm_few_shot_examples, get_system_prompt
         LLM_FEW_SHOT_EXAMPLES = get_llm_few_shot_examples()
         
-        config = LLM_FEW_SHOT_EXAMPLES.get(llm_mode, {})
+        config = LLM_FEW_SHOT_EXAMPLES.get(llm_mode)
         if config:
-            few_shot_examples = config.get("examples", [])
-            instruction_template = config.get("instruction_template", "")
-            # Override system_message with authoritative source if available
             display_name = config.get("display_name", llm_mode)
-            auth_system = get_system_prompt(display_name)
-            if auth_system:
-                system_message = auth_system
-            log.debug(_LOG_PREFIX, f"GGUF Text - Loaded {len(few_shot_examples)} few-shot examples for mode '{llm_mode}'")
+        else:
+            # No few-shot entry — derive display name for correct system prompt lookup
+            display_name = llm_mode.replace("_", " ").title()
+            config = {"display_name": display_name, "instruction_template": "", "examples": []}
+            log.debug(_LOG_PREFIX, f"No few-shot config for '{llm_mode}', using task system prompt for '{display_name}'")
+        
+        few_shot_examples = config.get("examples", [])
+        instruction_template = config.get("instruction_template", "")
+        # Override system_message with authoritative source if available
+        auth_system = get_system_prompt(display_name)
+        if auth_system:
+            system_message = auth_system
+        log.debug(_LOG_PREFIX, f"GGUF Text - Loaded {len(few_shot_examples)} few-shot examples for mode '{llm_mode}'")
     
     log.debug(_LOG_PREFIX, f"GGUF Text - System ({len(system_message)} chars): {system_message[:120]}...")
     log.debug(_LOG_PREFIX, f"GGUF Text - User ({len(user_content)} chars): {user_content[:120]}...")

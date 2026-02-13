@@ -2223,6 +2223,13 @@ class RvLoader_SmartLoader_LM_v2:
                     if task_to_save not in task_dict:
                         raise RuntimeError(f"Invalid Florence task when saving template: '{task_to_save}' not found as id or display")
 
+            # Validate: don't save vision tasks for text-only models
+            if model_family == "LLM (Text-Only)":
+                from ..core.smartlm_templates import is_vision_only_task
+                if is_vision_only_task(task_to_save):
+                    log.debug(_LOG_PREFIX, f"Skipping vision task '{task_to_save}' in template save for text-only model")
+                    task_to_save = "Expand Text"
+
             # Create context and save to template
             save_ctx = TemplateContext()
             save_ctx.template_name = template_to_save

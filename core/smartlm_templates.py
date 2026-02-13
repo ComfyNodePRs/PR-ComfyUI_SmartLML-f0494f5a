@@ -984,7 +984,12 @@ def create_auto_template(
     ctx_attention_mode = ctx.attention_mode if ctx and ctx.attention_mode else "auto"
     ctx_context_size = ctx.context_size if ctx and ctx.context_size else 8192
     ctx_max_tokens = ctx.max_tokens if ctx and ctx.max_tokens else 1024
-    ctx_default_task = ctx.default_task if ctx and ctx.default_task else ("Detailed Description" if has_vision else "Tags to Natural Language")
+    ctx_default_task = ctx.default_task if ctx and ctx.default_task else ("Detailed Description" if has_vision else "Expand Text")
+    
+    # Validate: don't save vision tasks for text-only models
+    if not has_vision and ctx_default_task and is_vision_only_task(ctx_default_task):
+        ctx_default_task = "Expand Text"
+        log.debug(_LOG_PREFIX, f"Auto-template: replaced vision task with 'Expand Text' for text-only model")
     ctx_default_text_input = ctx.default_text_input if ctx and ctx.default_text_input else ""
     
     # mmproj_path should ONLY contain local paths, never URLs
@@ -1399,6 +1404,7 @@ def build_task_dict() -> None:
                 "families": families,
                 "system_prompt": entry.get("system_prompt"),
                 "description": entry.get("description", ""),
+                "section": section,
             }
 
             # Validate Florence tasks require an 'id'
@@ -1413,6 +1419,19 @@ def build_task_dict() -> None:
 
     MODEL_CONFIGS["_task_dict"] = task_dict
     MODEL_CONFIGS["_id_to_display"] = id_to_display
+
+
+def is_vision_only_task(task_name: str) -> bool:
+    # Check if a task requires vision input (image/video) and is not useful for text-only LLMs.
+    #
+    # Vision tasks describe images/video and are meaningless without visual input.
+    # Detection tasks require image input for bounding boxes, segmentation, etc.
+    task_dict = MODEL_CONFIGS.get("_task_dict", {})
+    meta = task_dict.get(task_name)
+    if not meta:
+        return False
+    section = meta.get("section", "")
+    return section in ("_vision_tasks", "_detection_tasks")
 
 
 def resolve_florence_machine_key(value: str) -> str:

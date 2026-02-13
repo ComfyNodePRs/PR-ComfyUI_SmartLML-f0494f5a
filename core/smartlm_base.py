@@ -2372,10 +2372,11 @@ def load_model_with_backend(
                 log.warning(_LOG_PREFIX, f"Model is pre-quantized ({quant_type}), ignoring {quantization} request")
             # For FP8: we'll use FineGrainedFP8Config(dequantize=True) to convert to BF16
             # For others: load as-is with native dtype handling
-            quantization = "fp16"  # Placeholder - actual loading handled per-model family
             if quant_type == "fp8":
+                quantization = "fp8"  # Actual FP8 loading handled via is_fp8_model branch
                 log.msg(_LOG_PREFIX, f"Pre-quantized model ({quant_type}), will dequantize to BF16")
             else:
+                quantization = "fp16"  # Non-FP8 pre-quantized: load with native dtype
                 log.msg(_LOG_PREFIX, f"Pre-quantized model ({quant_type}), loading with native dtype")
         elif quantization == "auto":
             # Auto-select based on model size vs available VRAM
@@ -2387,6 +2388,10 @@ def load_model_with_backend(
         
         if family in (ModelFamily.QWEN, ModelFamily.MISTRAL):
             # Unified VLM loader for Qwen VL and Mistral VL
+            # Filter out kwargs already passed as explicit arguments to avoid duplicates
+            vlm_kwargs = {k: v for k, v in kwargs.items() if k not in (
+                'quantization', 'attention_mode', 'keep_model_loaded', 'device', 'memory_cleanup'
+            )}
             return _load_vlm_transformers(
                 model_path=model_path,
                 quantization=quantization,
@@ -2396,7 +2401,7 @@ def load_model_with_backend(
                 keep_model_loaded=keep_model_loaded,
                 resolved_quantization=resolved_quantization,
                 resolved_attention=resolved_attention,
-                **kwargs
+                **vlm_kwargs
             )
         
         elif family == ModelFamily.FLORENCE:
