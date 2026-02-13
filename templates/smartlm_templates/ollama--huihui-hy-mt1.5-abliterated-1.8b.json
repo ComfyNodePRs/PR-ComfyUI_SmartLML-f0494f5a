@@ -1,0 +1,20 @@
+{
+  "model_family": "LLM (Text-Only)",
+  "model_type": "llm",
+  "loading_method": "Ollama (Docker)",
+  "repo_id": "",
+  "local_path": "",
+  "ollama_model": "huihui_ai/hy-mt1.5-abliterated:1.8b",
+  "model_source": "ollama",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "auto",
+  "attention_mode": "auto",
+  "context_size": 8192,
+  "max_tokens": 2048,
+  "quantized": true,
+  "default_task": "Expand Text",
+  "default_text_input": "",
+  "has_vision": false,
+  "_notes": "HunYuan MT1.5 1.8B abliterated (Tencent) via Ollama. Multilingual translation model, 36 languages. Auto-downloads when first used."
+}

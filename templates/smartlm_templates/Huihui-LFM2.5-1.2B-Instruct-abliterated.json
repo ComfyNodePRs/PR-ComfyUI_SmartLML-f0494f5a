@@ -1,0 +1,19 @@
+{
+  "model_family": "LLM (Text-Only)",
+  "model_type": "llm",
+  "loading_method": "Transformers",
+  "repo_id": "huihui-ai/Huihui-LFM2.5-1.2B-Instruct-abliterated",
+  "local_path": "",
+  "ollama_model": "",
+  "model_source": "",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "bf16",
+  "attention_mode": "sdpa",
+  "context_size": 8192,
+  "max_tokens": 1024,
+  "quantized": false,
+  "default_task": "Refine & Expand Prompt",
+  "default_text_input": "In the image, a young woman with long brown hair stands on a grassy hillside. She is dressed in a vibrant green crop top and blue denim shorts that have frayed hems. Her gaze is directed to her right where she seems to be observing something or someone out of viewer's perspective. In the background, there are two other individuals standing at a distance, but they are not the focus of this image. The landscape around them is lush and green with rolling hills and wildflowers scattered throughout the grassy area. A blue sky forms the backdrop to the scene. There appears to be soft, diffused lighting that casts gentle shadows on the ground. Overall, the atmosphere of the image is serene and natural, capturing a moment of calm in an outdoor setting.",
+  "has_vision": false
+}

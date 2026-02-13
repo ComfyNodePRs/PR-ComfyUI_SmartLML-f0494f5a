@@ -1,0 +1,20 @@
+{
+  "model_family": "LLM (Text-Only)",
+  "model_type": "llm",
+  "loading_method": "Ollama (Docker)",
+  "repo_id": "",
+  "local_path": "",
+  "ollama_model": "huihui_ai/glm-4.7-abliterated:358b-q2_K",
+  "model_source": "ollama",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "auto",
+  "attention_mode": "auto",
+  "context_size": 8192,
+  "max_tokens": 2048,
+  "quantized": true,
+  "default_task": "Expand Text",
+  "default_text_input": "",
+  "has_vision": false,
+  "_notes": "Huihui GLM-4.7 abliterated (358B MoE, Q2_K 131GB) from Ollama registry. Uncensored version of zai-org/GLM-4.7. Text-only, supports tool calling. Requires ~131GB disk + significant RAM. Auto-downloads when first used."
+}

@@ -1,0 +1,20 @@
+{
+  "model_family": "Qwen",
+  "model_type": "qwenvl",
+  "loading_method": "Transformers",
+  "repo_id": "huihui-ai/Huihui-Qwen3-VL-4B-Thinking-abliterated",
+  "local_path": "",
+  "ollama_model": "",
+  "model_source": "huggingface",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "auto",
+  "attention_mode": "auto",
+  "context_size": 8192,
+  "max_tokens": 1024,
+  "quantized": false,
+  "default_task": "Detailed Description",
+  "default_text_input": "",
+  "has_vision": true,
+  "_notes": "Qwen3-VL 4B Thinking abliterated (huihui-ai). Uncensored vision-language model with thinking/reasoning mode. BF16 safetensors ~8.9GB."
+}

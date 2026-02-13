@@ -1,0 +1,20 @@
+{
+  "model_family": "Qwen",
+  "model_type": "qwenvl",
+  "loading_method": "Ollama (Docker)",
+  "repo_id": "",
+  "local_path": "",
+  "ollama_model": "huihui_ai/qwen3-vl-abliterated:4b-instruct",
+  "model_source": "ollama",
+  "mmproj_path": "",
+  "mmproj_url": "",
+  "quantization": "auto",
+  "attention_mode": "auto",
+  "context_size": 8192,
+  "max_tokens": 1024,
+  "quantized": true,
+  "default_task": "Detailed Description",
+  "default_text_input": "",
+  "has_vision": true,
+  "_notes": "Qwen3-VL 4B Instruct abliterated (huihui-ai) via Ollama. Uncensored vision-language model. Q4_K_M ~3.3GB. Requires Ollama >= 0.12.7. Auto-downloads when first used."
+}
