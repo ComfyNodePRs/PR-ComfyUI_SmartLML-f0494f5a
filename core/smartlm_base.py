@@ -57,7 +57,7 @@ from .smartlm_templates import (
 from .logger import log
 
 
-_LOG_PREFIX = "SmartLM"
+_LOG_PREFIX = "SmartLM Base"
 
 
 def get_dtype_kwarg_name() -> str:

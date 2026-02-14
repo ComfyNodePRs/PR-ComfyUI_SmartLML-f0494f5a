@@ -30,7 +30,7 @@ from typing import Any, Dict, Type
 NODE_CLASS_MAPPINGS: Dict[str, Type[Any]] = {}
 NODE_DISPLAY_NAME_MAPPINGS: Dict[str, str] = {}
 
-log.msg("SmartLML", f"Version: {version}")
+log.msg("", f"Version: {version}")
 
 # Initialize LLM paths early (before any SmartLM operations)
 # This ensures config exists and detects the correct LLM folder for the user's ComfyUI installation
@@ -39,7 +39,7 @@ try:
     ensure_config_exists()  # Create config with defaults if missing
     initialize_llm_paths()  # Auto-detect and update LLM paths
 except Exception as e:
-    log.warning("SmartLML", f"Could not initialize LLM paths: {e}")
+    log.warning("", f"Could not initialize LLM paths: {e}")
 
 # Florence-2 wrapper check
 try:
@@ -106,7 +106,7 @@ if os.path.exists(config_file):
 
 # Dev mode: skip all template copying (work directly with repo templates)
 if dev_mode:
-    log.msg("SmartLML", "Dev mode enabled - using repo templates directly")
+    log.msg("", "Dev mode enabled - using repo templates directly")
 else:
     # smartlm_templates: copy on first run (folder doesn't exist OR is empty) OR force update
     def is_folder_empty_or_missing(folder_path):
@@ -146,9 +146,9 @@ else:
                 shutil.copy2(src, dst)
                 copied_count += 1
             
-            log.msg("SmartLML", f"Force updated {copied_count} repo template(s), preserved user templates")
+            log.msg("", f"Force updated {copied_count} repo template(s), preserved user templates")
         except Exception as e:
-            log.warning("SmartLML", f"Could not fully update templates: {e}")
+            log.warning("", f"Could not fully update templates: {e}")
 
     # Config files: copy on first run OR force update
     if force_update or not os.path.exists(user_config_dir):
@@ -162,7 +162,7 @@ else:
                     dst = os.path.join(user_config_dir, item)
                     if os.path.isfile(src):
                         shutil.copy2(src, dst)
-            log.msg("SmartLML", "Force updated config files")
+            log.msg("", "Force updated config files")
 
     # Reset force_update flag after updates are complete
     if force_update:
@@ -173,7 +173,7 @@ else:
             with open(config_file, 'w', encoding='utf-8') as f:
                 json.dump(config_data, f, indent=2)
         except Exception as e:
-            log.warning("SmartLML", f"Could not reset _force_update flag: {e}")
+            log.warning("", f"Could not reset _force_update flag: {e}")
 
 # Load node modules from py/ folder
 py = get_ext_dir("py")
@@ -194,6 +194,6 @@ try:
     from .core.server_endpoints import initialize_endpoints
     initialize_endpoints()
 except Exception as e:
-    log.warning("SmartLML", f"Failed to initialize server endpoints: {e}")
+    log.warning("", f"Failed to initialize server endpoints: {e}")
 
 __all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]

@@ -68,7 +68,7 @@ QUANT_OPTIONS_V2 = list(QUANT_DISPLAY_V2.keys())
 
 
 from ..core.logger import log
-import folder_paths
+import folder_paths #type: ignore
 import os
 import uuid
 
@@ -89,7 +89,7 @@ def get_comfyui_temp_image_path(suffix: str = '.jpg') -> str:
     return os.path.join(temp_dir, unique_name)
 
 
-_LOG_PREFIX = "SmartLM"
+_LOG_PREFIX = ""
 
 
 class RvLoader_SmartLoader_LM_v2:
@@ -282,7 +282,7 @@ class RvLoader_SmartLoader_LM_v2:
             # Universal options
             "user_prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "Text input for all models"}),
             "context_size": ("INT", {"default": 8192, "min": 2048, "max": 131072, "step": 1024, "tooltip": "Context window size (GGUF: n_ctx, vLLM: max_model_len). VRAM: 8GB=2k-4k, 16GB=4k-8k, 24GB+=16k-32k. Model max: Qwen/Mistral=32k, Llama3=128k, Gemma2=8k"}),
-            "max_tokens": ("INT", {"default": 1024, "min": 64, "max": 2048, "tooltip": "Maximum output tokens"}),
+            "max_tokens": ("INT", {"default": 2048, "min": 64, "max": 16384, "step": 256, "tooltip": "Maximum output tokens (2k=short, 4k=detailed, 8k+=very detailed/multi-task)"}),
             "memory_cleanup": ("BOOLEAN", {"default": True, "tooltip": "Clear unused memory before loading"}),
             "keep_model_loaded": ("BOOLEAN", {"default": False, "tooltip": "Keep model in VRAM"}),
             "seed": ("INT", {"default": 0, "min": -3, "max": 2**64 - 1, "control_after_generate": True, "tooltip": "Random seed"}),

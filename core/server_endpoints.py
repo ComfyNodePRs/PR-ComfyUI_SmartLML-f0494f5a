@@ -166,7 +166,7 @@ class SmartLMLConfigEndpoints:
             except Exception as e:
                 return web.json_response({"success": False, "error": str(e)}, status=500)
 
-        log.msg("SmartLML", "Registered config endpoints")
+        log.msg("", "Registered config endpoints")
 
 
 class SmartLMLTemplateEndpoints:
@@ -349,7 +349,7 @@ class SmartLMLTemplateEndpoints:
                     os.makedirs(self.user_smartlm_dir, exist_ok=True)
                     shutil.copy2(repo_path, user_path)
                     template_path = user_path
-                    log.msg("SmartLM", f"Copied template to user folder for editing: {filename}")
+                    log.msg("", f"Copied template to user folder for editing: {filename}")
                 else:
                     return web.Response(status=404, text="Template not found")
 
@@ -369,13 +369,13 @@ class SmartLMLTemplateEndpoints:
                     with open(template_path, 'w') as f:
                         json.dump(template_data, f, indent=2)
                     template_name = filename.replace('.json', '')
-                    log.msg("SmartLM", f"✓ Auto-saved template '{template_name}': {', '.join(changes)}")
+                    log.msg("", f"✓ Auto-saved template '{template_name}': {', '.join(changes)}")
                     return web.json_response({"success": True, "changes": changes})
                 else:
                     return web.json_response({"success": True, "changes": []})
 
             except Exception as e:
-                log.error("SmartLM", f"Error updating template {filename}: {e}")
+                log.error("", f"Error updating template {filename}: {e}")
                 return web.Response(status=500, text=str(e))
 
         # ==================== ADVANCED DEFAULTS ====================
@@ -396,7 +396,7 @@ class SmartLMLTemplateEndpoints:
                 else:
                     return web.json_response({})
             except Exception as e:
-                log.error("SmartLM", f"Error loading advanced defaults: {e}")
+                log.error("", f"Error loading advanced defaults: {e}")
                 return web.Response(status=500, text=str(e))
 
         @PromptServer.instance.routes.get("/smartlml/smartlm_prompt_defaults")
@@ -412,7 +412,7 @@ class SmartLMLTemplateEndpoints:
 
                 return web.json_response({"_task_dict": task_dict, "_id_to_display": id_to_display, "_preset_prompts": preset_prompts})
             except Exception as e:
-                log.error("SmartLM", f"Error loading processed prompt defaults: {e}")
+                log.error("", f"Error loading processed prompt defaults: {e}")
                 return web.Response(status=500, text=str(e))
 
         @PromptServer.instance.routes.get("/smartlml/smartlm_reload_configs")
@@ -422,7 +422,7 @@ class SmartLMLTemplateEndpoints:
                 result = st.reload_prompt_configs()
                 return web.json_response(result)
             except Exception as e:
-                log.error("SmartLM", f"Error reloading configs: {e}")
+                log.error("", f"Error reloading configs: {e}")
                 return web.json_response({"success": False, "error": str(e)})
 
         @PromptServer.instance.routes.get("/smartlml/reload_all")
@@ -474,15 +474,15 @@ class SmartLMLTemplateEndpoints:
                     json.dump(current_config, f, indent=2)
 
                 changes = [f"{key}={value}" for key, value in params.items()]
-                log.msg("SmartLM", f"✓ Auto-saved advanced defaults for {model_type}: {', '.join(changes)}")
+                log.msg("", f"✓ Auto-saved advanced defaults for {model_type}: {', '.join(changes)}")
 
                 return web.json_response({"success": True, "changes": changes})
 
             except Exception as e:
-                log.error("SmartLM", f"Error saving advanced defaults: {e}")
+                log.error("", f"Error saving advanced defaults: {e}")
                 return web.Response(status=500, text=str(e))
 
-        log.msg("SmartLML", "Registered template and config endpoints")
+        log.msg("", "Registered template and config endpoints")
 
 
 def initialize_endpoints():
@@ -491,6 +491,6 @@ def initialize_endpoints():
         SmartLMLConfigEndpoints()
         SmartLMLTemplateEndpoints()
 
-        log.msg("SmartLML", "All server endpoints initialized successfully")
+        log.msg("", "All server endpoints initialized successfully")
     except Exception as e:
-        log.error("SmartLML", f"Failed to initialize endpoints: {e}")
+        log.error("", f"Failed to initialize endpoints: {e}")

@@ -205,25 +205,40 @@ class SmartLMLLogger:
     def debug(self, prefix: str, message: str):
         # Print debug message only when log_level is 'debug'.
         if is_debug_enabled():
-            cstr(f"[DEBUG {prefix}] {message}").msg.print()
+            if prefix.strip():
+                cstr(f"[DEBUG {prefix}] {message}").msg.print()
+            else:
+                cstr(f"[DEBUG] {message}").msg.print()
     
     def info(self, prefix: str, message: str):
         # Print info message only when log_level is 'info' or higher.
         if is_info_enabled():
-            cstr(f"[{prefix}] {message}").msg.print()
+            if prefix.strip():
+                cstr(f"[{prefix}] {message}").msg.print()
+            else:
+                cstr(message).msg.print()
     
     def warning(self, prefix: str, message: str):
         # Print warning message only when log_level is 'warning' or higher.
         if is_warning_enabled():
-            cstr(f"[WARNING {prefix}] {message}").msg.print()
+            if prefix.strip():
+                cstr(f"[WARNING {prefix}] {message}").msg.print()
+            else:
+                cstr(f"[WARNING] {message}").msg.print()
     
     def error(self, prefix: str, message: str):
         # Print error message (always shown).
-        cstr(f"[ERROR {prefix}] {message}").msg.print()
+        if prefix.strip():
+            cstr(f"[ERROR {prefix}] {message}").msg.print()
+        else:
+            cstr(f"[ERROR] {message}").msg.print()
     
     def msg(self, prefix: str, message: str):
         # Print regular message (always shown, not filtered by log level).
-        cstr(f"[{prefix}] {message}").msg.print()
+        if prefix.strip():
+            cstr(f"[{prefix}] {message}").msg.print()
+        else:
+            cstr(message).msg.print()
 
 
 # Singleton instance

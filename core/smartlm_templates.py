@@ -28,7 +28,7 @@ from typing import Dict, List, Optional, Any
 from .smartlm_types import is_model_architecture_supported
 from .logger import log
 
-_LOG_PREFIX = "SmartLM"
+_LOG_PREFIX = ""
 
 
 # ============================================================================

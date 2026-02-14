@@ -48,7 +48,7 @@ class VerificationResult:
     skipped_count: int  # Number of files skipped (no reference hash)
 
 
-_LOG_PREFIX = "SmartLM"
+_LOG_PREFIX = ""
 
 
 def download_with_progress(url: str, path: str, name: str) -> None:
