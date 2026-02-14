@@ -32,8 +32,8 @@ from typing import Dict, Optional, Tuple
 from collections import OrderedDict
 
 try:
-    import torch
-    from safetensors.torch import load_file, save_file
+    import torch #type: ignore
+    from safetensors.torch import load_file, save_file #type: ignore
     TORCH_AVAILABLE = True
 except ImportError:
     TORCH_AVAILABLE = False

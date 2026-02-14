@@ -26,7 +26,7 @@
 import os
 import gc
 import re
-import torch
+import torch #type: ignore
 from pathlib import Path
 from typing import Dict, List, Any, Optional
 
@@ -57,7 +57,7 @@ from .smartlm_templates import (
 from .logger import log
 
 
-_LOG_PREFIX = "SmartLM Base"
+_LOG_PREFIX = "Base"
 
 
 def get_dtype_kwarg_name() -> str:
@@ -69,7 +69,7 @@ def get_dtype_kwarg_name() -> str:
     # Returns:
     #     'dtype' for transformers >= 5.0, 'torch_dtype' otherwise
     try:
-        import transformers
+        import transformers #type: ignore
         version_str = transformers.__version__
         # Handle dev versions like "5.0.0.dev0"
         version_parts = version_str.split('.')[:2]
@@ -443,7 +443,7 @@ def dequantize_fp8_model(model_path: str, target_dtype: torch.dtype = torch.bflo
     #
     # Returns:
     #     Dictionary of dequantized state_dict
-    import safetensors
+    import safetensors #type: ignore
     from pathlib import Path
     
     model_dir = Path(model_path)
@@ -523,8 +523,8 @@ def load_mistral_with_fp8_dequant(model_path: str, **kwargs) -> tuple:
     #
     # Returns:
     #     Tuple of (model, processor, model_type)
-    from transformers import AutoProcessor, AutoConfig
-    import transformers
+    from transformers import AutoProcessor, AutoConfig #type: ignore
+    import transformers #type: ignore
     import json
     
     log.msg(_LOG_PREFIX, "Loading Mistral FP8 with manual dequantization...")
@@ -533,7 +533,7 @@ def load_mistral_with_fp8_dequant(model_path: str, **kwargs) -> tuple:
     # Determine the correct model class for transformers >= 5.0
     VisionAutoModel = None
     try:
-        from transformers import AutoModelForVision2Seq
+        from transformers import AutoModelForVision2Seq #type: ignore
         VisionAutoModel = AutoModelForVision2Seq
         log.debug(_LOG_PREFIX, "  Using AutoModelForVision2Seq")
     except ImportError:
@@ -552,7 +552,7 @@ def load_mistral_with_fp8_dequant(model_path: str, **kwargs) -> tuple:
     
     # Final fallback
     if VisionAutoModel is None:
-        from transformers import AutoModel
+        from transformers import AutoModel #type: ignore
         VisionAutoModel = AutoModel
         log.warning(_LOG_PREFIX, "  Using AutoModel fallback (may not support generation)")
     
@@ -655,7 +655,7 @@ def load_mistral_with_fp8_dequant(model_path: str, **kwargs) -> tuple:
             log.debug(_LOG_PREFIX, "  Manually tied lm_head.weight to embed_tokens.weight")
     
     # Load processor/tokenizer - use AutoTokenizer directly for faster loading
-    from transformers import AutoTokenizer
+    from transformers import AutoTokenizer #type: ignore
     try:
         processor = AutoTokenizer.from_pretrained(model_path, local_files_only=True, trust_remote_code=True)
     except Exception:
@@ -888,7 +888,7 @@ def _load_vlm_transformers(
     #
     # Returns:
     #     Tuple of (model, processor, ModelType)
-    import transformers
+    import transformers #type: ignore
     import json
     from pathlib import Path
 
@@ -915,7 +915,7 @@ def _load_vlm_transformers(
 
     # Try AutoModelForVision2Seq first (transformers < 5.0)
     try:
-        from transformers import AutoModelForVision2Seq
+        from transformers import AutoModelForVision2Seq #type: ignore
         ModelClass = AutoModelForVision2Seq
         log.debug(_LOG_PREFIX, "  Using AutoModelForVision2Seq")
     except ImportError:
@@ -937,7 +937,7 @@ def _load_vlm_transformers(
 
     # Final fallback to AutoModel
     if ModelClass is None:
-        from transformers import AutoModel
+        from transformers import AutoModel #type: ignore
         ModelClass = AutoModel
         log.warning(_LOG_PREFIX, "  Using AutoModel fallback (may not support generation)")
 
@@ -1050,7 +1050,7 @@ def _load_vlm_transformers(
 
     try:
         if quantization == "4bit":
-            from transformers import BitsAndBytesConfig
+            from transformers import BitsAndBytesConfig #type: ignore
             import tempfile
 
             # VRAM management for large models - use free VRAM with buffer
@@ -1076,7 +1076,7 @@ def _load_vlm_transformers(
             model = ModelClass.from_pretrained(model_path, **load_kwargs)
 
         elif quantization == "8bit":
-            from transformers import BitsAndBytesConfig
+            from transformers import BitsAndBytesConfig #type: ignore
             import tempfile
 
             torch.cuda.empty_cache()
@@ -1098,7 +1098,7 @@ def _load_vlm_transformers(
         elif is_fp8_model:
             # FP8 requires transformers 5.0+ (validated in Step 2)
             try:
-                from transformers import FineGrainedFP8Config
+                from transformers import FineGrainedFP8Config #type: ignore
                 load_kwargs["device_map"] = "auto"
                 load_kwargs["quantization_config"] = FineGrainedFP8Config(dequantize=True)
                 log.msg(_LOG_PREFIX, "Loading FP8 with dequantize=True (BF16 conversion)")
@@ -1154,14 +1154,14 @@ def _load_vlm_transformers(
     # ================================================================
     # Step 5: Load processor
     # ================================================================
-    from transformers import AutoProcessor
+    from transformers import AutoProcessor #type: ignore
     processor = AutoProcessor.from_pretrained(model_path)
     log.debug(_LOG_PREFIX, f"  Using AutoProcessor: {type(processor).__name__}")
 
     # Chat template fallback from tokenizer (useful for all models)
     if not hasattr(processor, 'chat_template') or processor.chat_template is None:
         try:
-            from transformers import AutoTokenizer
+            from transformers import AutoTokenizer #type: ignore
             tokenizer = AutoTokenizer.from_pretrained(model_path)
             if hasattr(tokenizer, 'chat_template') and tokenizer.chat_template:
                 processor.chat_template = tokenizer.chat_template
@@ -1924,7 +1924,7 @@ def load_model_with_backend(
         # GGUF models use llama-cpp-python
         if family == ModelFamily.QWEN:
             # Qwen VL with vision support
-            from llama_cpp import Llama
+            from llama_cpp import Llama #type: ignore
             
             # Get mmproj file for vision support - always search and update template
             mmproj_file = ensure_mmproj_path_v2(
@@ -1943,14 +1943,14 @@ def load_model_with_backend(
                 
                 try:
                     if is_qwen25:
-                        from llama_cpp.llama_chat_format import Qwen25VLChatHandler
+                        from llama_cpp.llama_chat_format import Qwen25VLChatHandler #type: ignore
                         chat_handler = Qwen25VLChatHandler(clip_model_path=mmproj_file)
                     else:
-                        from llama_cpp.llama_chat_format import Qwen2VLChatHandler
+                        from llama_cpp.llama_chat_format import Qwen2VLChatHandler #type: ignore
                         chat_handler = Qwen2VLChatHandler(clip_model_path=mmproj_file)
                 except ImportError as e:
                     log.warning(_LOG_PREFIX, "Qwen chat handler not available, falling back to Llava")
-                    from llama_cpp.llama_chat_format import Llava16ChatHandler
+                    from llama_cpp.llama_chat_format import Llava16ChatHandler #type: ignore
                     chat_handler = Llava16ChatHandler(clip_model_path=mmproj_file)
                 
                 model = Llama(
@@ -1982,7 +1982,7 @@ def load_model_with_backend(
                 return model, None, ModelType.LLM
         
         elif family == ModelFamily.MISTRAL or family == ModelFamily.LLM_TEXT:
-            from llama_cpp import Llama
+            from llama_cpp import Llama #type: ignore
             
             # Check for mmproj file - always search and update template
             mmproj_file = ensure_mmproj_path_v2(
@@ -1997,7 +1997,7 @@ def load_model_with_backend(
                 log.msg(_LOG_PREFIX, f"  mmproj: {Path(mmproj_file).name}")
                 
                 try:
-                    from llama_cpp.llama_chat_format import Llava16ChatHandler
+                    from llama_cpp.llama_chat_format import Llava16ChatHandler #type: ignore
                     chat_handler = Llava16ChatHandler(clip_model_path=mmproj_file)
                     
                     model = Llama(
@@ -2057,7 +2057,7 @@ def load_model_with_backend(
         
         elif family == ModelFamily.LLAVA:
             # LLaVA vision models with mmproj
-            from llama_cpp import Llama
+            from llama_cpp import Llama #type: ignore
             
             # Get mmproj file for vision support - always search and update template
             mmproj_file = ensure_mmproj_path_v2(
@@ -2076,7 +2076,7 @@ def load_model_with_backend(
             log.msg(_LOG_PREFIX, f"  mmproj: {Path(mmproj_file).name}")
             
             try:
-                from llama_cpp.llama_chat_format import Llava16ChatHandler
+                from llama_cpp.llama_chat_format import Llava16ChatHandler #type: ignore
                 chat_handler = Llava16ChatHandler(clip_model_path=mmproj_file)
                 
                 model = Llama(
@@ -2413,7 +2413,7 @@ def load_model_with_backend(
             
             # Florence-2 supports BitsAndBytes quantization for lower VRAM usage
             if quantization == "4bit":
-                from transformers import BitsAndBytesConfig
+                from transformers import BitsAndBytesConfig #type: ignore
                 florence_kwargs["quantization_config"] = BitsAndBytesConfig(
                     load_in_4bit=True,
                     bnb_4bit_compute_dtype=torch.float16,
@@ -2422,7 +2422,7 @@ def load_model_with_backend(
                 )
                 florence_kwargs["device_map"] = {"": 0}  # All to GPU 0 for BitsAndBytes
             elif quantization == "8bit":
-                from transformers import BitsAndBytesConfig
+                from transformers import BitsAndBytesConfig #type: ignore
                 florence_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
                 florence_kwargs["device_map"] = {"": 0}  # All to GPU 0 for BitsAndBytes
             else:
@@ -2460,7 +2460,7 @@ def load_model_with_backend(
         
         elif family == ModelFamily.LLM_TEXT:
             # Load text-only LLM with transformers
-            from transformers import AutoTokenizer, AutoModelForCausalLM
+            from transformers import AutoTokenizer, AutoModelForCausalLM #type: ignore
             
             log.msg(_LOG_PREFIX, f"Loading LLM ({quantization}, {attn_impl})")
             
@@ -2470,7 +2470,7 @@ def load_model_with_backend(
                 load_kwargs["attn_implementation"] = attn_impl
             
             if quantization == "4bit":
-                from transformers import BitsAndBytesConfig
+                from transformers import BitsAndBytesConfig #type: ignore
                 load_kwargs["quantization_config"] = BitsAndBytesConfig(
                     load_in_4bit=True,
                     bnb_4bit_compute_dtype=torch.float16,
@@ -2479,7 +2479,7 @@ def load_model_with_backend(
                 )
                 model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
             elif quantization == "8bit":
-                from transformers import BitsAndBytesConfig
+                from transformers import BitsAndBytesConfig #type: ignore
                 load_kwargs["quantization_config"] = BitsAndBytesConfig(load_in_8bit=True)
                 model = AutoModelForCausalLM.from_pretrained(model_path, **load_kwargs)
             else:
@@ -2522,7 +2522,7 @@ def load_model_with_backend(
                 # ================================================================
                 # Load Mllama (Llama 3.2 Vision) model with transformers
                 # ================================================================
-                from transformers import AutoProcessor, MllamaForConditionalGeneration, AutoConfig
+                from transformers import AutoProcessor, MllamaForConditionalGeneration, AutoConfig #type: ignore
                 import json as json_module
                 
                 # Mllama's vision attention module (MllamaVisionAttention) doesn't have
@@ -2576,7 +2576,7 @@ def load_model_with_backend(
                     load_kwargs["device_map"] = {"":0}  # Pre-quantized needs device_map
                     model = MllamaForConditionalGeneration.from_pretrained(model_path, **load_kwargs)
                 elif quantization == "4bit":
-                    from transformers import BitsAndBytesConfig
+                    from transformers import BitsAndBytesConfig #type: ignore
                     load_kwargs["device_map"] = {"":0}  # BitsAndBytes requires device_map
                     load_kwargs["quantization_config"] = BitsAndBytesConfig(
                         load_in_4bit=True,
@@ -2587,7 +2587,7 @@ def load_model_with_backend(
                     )
                     model = MllamaForConditionalGeneration.from_pretrained(model_path, **load_kwargs)
                 elif quantization == "8bit":
-                    from transformers import BitsAndBytesConfig
+                    from transformers import BitsAndBytesConfig #type: ignore
                     load_kwargs["device_map"] = {"":0}  # BitsAndBytes requires device_map
                     load_kwargs["quantization_config"] = BitsAndBytesConfig(
                         load_in_8bit=True,
@@ -2621,7 +2621,7 @@ def load_model_with_backend(
                 if output_size < input_size:
                     log.msg(_LOG_PREFIX, f"Resizing lm_head: {output_size} -> {input_size} (fixing image token mismatch)")
                     try:
-                        import torch.nn as nn
+                        import torch.nn as nn #type: ignore
                         
                         old_lm_head = model.lm_head
                         in_features = old_lm_head.in_features
@@ -2632,7 +2632,7 @@ def load_model_with_backend(
                         if is_bnb_quantized:
                             # For BitsAndBytes 4-bit quantized lm_head, we need to dequantize first
                             log.debug(_LOG_PREFIX, f"  lm_head is BnB quantized, dequantizing and resizing")
-                            import bitsandbytes as bnb
+                            import bitsandbytes as bnb #type: ignore
                             
                             # Dequantize the weights
                             old_weight = bnb.functional.dequantize_4bit(
@@ -2693,8 +2693,8 @@ def load_model_with_backend(
                 # ================================================================
                 # Load LLaVA vision-language model with transformers
                 # ================================================================
-                from transformers import AutoProcessor, LlavaForConditionalGeneration
-                import transformers
+                from transformers import AutoProcessor, LlavaForConditionalGeneration #type: ignore
+                import transformers #type: ignore
                 import json as json_module
                 
                 log.msg(_LOG_PREFIX, f"Loading LLaVA ({quantization}, {attn_impl})")
@@ -2713,7 +2713,7 @@ def load_model_with_backend(
             
             if config_path.exists():
                 try:
-                    import transformers
+                    import transformers #type: ignore
                     config_data = json_module.loads(config_path.read_text(encoding='utf-8'))
                     architectures = config_data.get("architectures", [])
                     
@@ -2737,7 +2737,7 @@ def load_model_with_backend(
             # SCB = Scale Column Bias, indicates 8-bit quantized weights
             if not is_prequantized_llava:
                 try:
-                    from safetensors import safe_open
+                    from safetensors import safe_open #type: ignore
                     safetensor_files = [f for f in os.listdir(model_path) if f.endswith('.safetensors')]
                     for sf in safetensor_files[:1]:  # Only check first file
                         with safe_open(os.path.join(model_path, sf), framework='pt') as f:
@@ -2758,20 +2758,20 @@ def load_model_with_backend(
                 # Try importing from custom llava package
                 try:
                     if custom_llava_class == "LlavaLlamaForCausalLM":
-                        from llava.model.language_model.llava_llama import LlavaLlamaForCausalLM
+                        from llava.model.language_model.llava_llama import LlavaLlamaForCausalLM #type: ignore
                         LlavaModelClass = LlavaLlamaForCausalLM
                         log.debug(_LOG_PREFIX, f"  Using LlavaLlamaForCausalLM from llava package")
                     elif custom_llava_class == "LlavaMistralForCausalLM":
-                        from llava.model.language_model.llava_mistral import LlavaMistralForCausalLM
+                        from llava.model.language_model.llava_mistral import LlavaMistralForCausalLM #type: ignore
                         LlavaModelClass = LlavaMistralForCausalLM
                         log.debug(_LOG_PREFIX, f"  Using LlavaMistralForCausalLM from llava package")
                     elif custom_llava_class == "LlavaQwenForCausalLM":
-                        from llava.model.language_model.llava_qwen import LlavaQwenForCausalLM
+                        from llava.model.language_model.llava_qwen import LlavaQwenForCausalLM #type: ignore
                         LlavaModelClass = LlavaQwenForCausalLM
                         log.debug(_LOG_PREFIX, f"  Using LlavaQwenForCausalLM from llava package")
                     else:
                         # Try generic import from llava.model
-                        from llava.model import LlavaLlamaForCausalLM as FallbackClass
+                        from llava.model import LlavaLlamaForCausalLM as FallbackClass #type: ignore
                         LlavaModelClass = FallbackClass
                         log.debug(_LOG_PREFIX, f"  Using fallback LlavaLlamaForCausalLM from llava package")
                 except ImportError as e:
@@ -2790,7 +2790,7 @@ def load_model_with_backend(
             # Fallback: try common LLaVA classes
             if LlavaModelClass is None:
                 try:
-                    from transformers import LlavaNextForConditionalGeneration
+                    from transformers import LlavaNextForConditionalGeneration #type: ignore
                     LlavaModelClass = LlavaNextForConditionalGeneration
                     log.debug(_LOG_PREFIX, "  Using LlavaNextForConditionalGeneration (LLaVA 1.6+)")
                 except ImportError:
@@ -2805,7 +2805,7 @@ def load_model_with_backend(
             # Monkey-patch llava package to support SigLIP vision towers
             # The llava package only supports CLIP by default, but some models use SigLIP
             try:
-                import llava.model.multimodal_encoder.builder as llava_builder
+                import llava.model.multimodal_encoder.builder as llava_builder #type: ignore
                 original_build_vision_tower = llava_builder.build_vision_tower
                 
                 def patched_build_vision_tower(vision_tower_cfg, **kwargs):
@@ -2816,7 +2816,7 @@ def load_model_with_backend(
                     
                     # Check if it's a SigLIP model
                     if isinstance(vision_tower, str) and 'siglip' in vision_tower.lower():
-                        from llava.model.multimodal_encoder.clip_encoder import CLIPVisionTower
+                        from llava.model.multimodal_encoder.clip_encoder import CLIPVisionTower #type: ignore
                         # SigLIP is architecture-compatible with CLIP for the purposes of LLaVA
                         # We can use CLIPVisionTower which will load via transformers AutoModel
                         log.debug(_LOG_PREFIX, f"  Patching SigLIP vision tower: {vision_tower}")
@@ -2844,8 +2844,23 @@ def load_model_with_backend(
                 load_kwargs["device_map"] = {"":0}  # Pre-quantized needs device_map
                 model = LlavaModelClass.from_pretrained(model_path, **load_kwargs)
             elif quantization == "4bit":
-                from transformers import BitsAndBytesConfig
-                load_kwargs["device_map"] = {"":0}  # BitsAndBytes requires device_map
+                from transformers import BitsAndBytesConfig #type: ignore
+                import tempfile
+
+                # VRAM management - use auto device_map with memory limits and CPU offload
+                # to avoid segfaults when model barely fits in VRAM
+                torch.cuda.empty_cache()
+                gc.collect()
+                free_vram_bytes = torch.cuda.mem_get_info()[0]
+                free_vram_gb = max(1, (free_vram_bytes / (1024**3)) - 2.0)
+
+                offload_dir = os.path.join(tempfile.gettempdir(), "smartlm_offload")
+                os.makedirs(offload_dir, exist_ok=True)
+
+                load_kwargs["device_map"] = "auto"
+                load_kwargs["max_memory"] = {0: f"{free_vram_gb:.1f}GiB", "cpu": "48GiB"}
+                load_kwargs["offload_folder"] = offload_dir
+                load_kwargs["offload_state_dict"] = True
                 load_kwargs["quantization_config"] = BitsAndBytesConfig(
                     load_in_4bit=True,
                     bnb_4bit_compute_dtype=torch.float16,
@@ -2853,15 +2868,50 @@ def load_model_with_backend(
                     bnb_4bit_use_double_quant=True,
                     llm_int8_skip_modules=llm_int8_skip_modules,
                 )
+                log.msg(_LOG_PREFIX, f"Loading LLaVA 4bit (max GPU: {free_vram_gb:.1f}GB free, offload enabled)")
                 model = LlavaModelClass.from_pretrained(model_path, **load_kwargs)
             elif quantization == "8bit":
-                from transformers import BitsAndBytesConfig
-                load_kwargs["device_map"] = {"":0}  # BitsAndBytes requires device_map
+                from transformers import BitsAndBytesConfig #type: ignore
+                import tempfile
+
+                # VRAM management - use auto device_map with memory limits and CPU offload
+                # to avoid segfaults when model barely fits in VRAM
+                torch.cuda.empty_cache()
+                gc.collect()
+                free_vram_bytes = torch.cuda.mem_get_info()[0]
+                free_vram_gb = max(1, (free_vram_bytes / (1024**3)) - 3.0)  # 3GB buffer for 8bit overhead
+
+                offload_dir = os.path.join(tempfile.gettempdir(), "smartlm_offload")
+                os.makedirs(offload_dir, exist_ok=True)
+
+                load_kwargs["device_map"] = "auto"
+                load_kwargs["max_memory"] = {0: f"{free_vram_gb:.1f}GiB", "cpu": "48GiB"}
+                load_kwargs["offload_folder"] = offload_dir
+                load_kwargs["offload_state_dict"] = True
                 load_kwargs["quantization_config"] = BitsAndBytesConfig(
                     load_in_8bit=True,
                     llm_int8_skip_modules=llm_int8_skip_modules,
                 )
-                model = LlavaModelClass.from_pretrained(model_path, **load_kwargs)
+                log.msg(_LOG_PREFIX, f"Loading LLaVA 8bit (max GPU: {free_vram_gb:.1f}GB free, offload enabled)")
+                try:
+                    model = LlavaModelClass.from_pretrained(model_path, **load_kwargs)
+                except (torch.cuda.OutOfMemoryError, RuntimeError) as oom_err:
+                    # 8bit doesn't fit - auto-fallback to 4bit which uses ~50% less VRAM
+                    log.warning(_LOG_PREFIX, f"8bit OOM ({oom_err}), falling back to 4bit automatically")
+                    torch.cuda.empty_cache()
+                    gc.collect()
+                    free_vram_bytes = torch.cuda.mem_get_info()[0]
+                    free_vram_gb = max(1, (free_vram_bytes / (1024**3)) - 2.0)
+                    load_kwargs["max_memory"] = {0: f"{free_vram_gb:.1f}GiB", "cpu": "48GiB"}
+                    load_kwargs["quantization_config"] = BitsAndBytesConfig(
+                        load_in_4bit=True,
+                        bnb_4bit_compute_dtype=torch.float16,
+                        bnb_4bit_quant_type="nf4",
+                        bnb_4bit_use_double_quant=True,
+                        llm_int8_skip_modules=llm_int8_skip_modules,
+                    )
+                    log.msg(_LOG_PREFIX, f"Retrying LLaVA as 4bit (max GPU: {free_vram_gb:.1f}GB free)")
+                    model = LlavaModelClass.from_pretrained(model_path, **load_kwargs)
             else:
                 # Non-quantized: device_map=None lets ComfyUI handle memory (like Florence2)
                 dtype_map = {

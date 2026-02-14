@@ -24,9 +24,9 @@ import os
 import shutil
 from typing import Optional
 
-import folder_paths
-from server import PromptServer
-from aiohttp import web
+import folder_paths #type: ignore
+from server import PromptServer #type: ignore
+from aiohttp import web #type: ignore
 
 from .logger import log
 from .smartlm_templates import get_llm_models_path, get_config_value

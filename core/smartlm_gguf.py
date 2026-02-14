@@ -19,7 +19,7 @@
 # Uses llama-cpp-python library for inference
 
 import gc
-import torch
+import torch #type: ignore
 import base64
 from io import BytesIO
 from pathlib import Path
@@ -547,7 +547,7 @@ def get_gguf_info() -> dict:
     
     if LLAMA_CPP_AVAILABLE:
         try:
-            import llama_cpp
+            import llama_cpp #type: ignore
             info["version"] = getattr(llama_cpp, '__version__', 'unknown')
             
             # Check if GPU offloading is supported
@@ -588,7 +588,7 @@ def cleanup_chat_handler_vision(handler):
     
     # Try llama_cpp's mtmd module directly
     try:
-        from llama_cpp import mtmd_cpp
+        from llama_cpp import mtmd_cpp #type: ignore
         if hasattr(mtmd_cpp, 'mtmd_free'):
             # Look for mtmd context in various locations
             for attr in ['mtmd_ctx', '_mtmd_ctx', 'ctx']:
@@ -611,7 +611,7 @@ def cleanup_chat_handler_vision(handler):
             if clip_ctx is not None:
                 log.debug(_LOG_PREFIX, f"Found CLIP context at handler.{attr}")
                 try:
-                    from llama_cpp import llava_cpp
+                    from llama_cpp import llava_cpp #type: ignore
                     if hasattr(llava_cpp, 'clip_free'):
                         log.debug(_LOG_PREFIX, "Calling clip_free() to release CLIP VRAM")
                         llava_cpp.clip_free(clip_ctx)

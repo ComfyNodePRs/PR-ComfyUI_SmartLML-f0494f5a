@@ -18,10 +18,10 @@
 # 3. Loading Method (auto-loaded from template if saved)
 # 4. Model Selection (auto-discovered, filtered by family)
 
-import nodes
-import torch
+import nodes  # type: ignore
+import torch  # type: ignore
 import gc
-import regex as re  
+import regex as re    # type: ignore
 from ..core import CATEGORY
 from ..core.smartlm_transformers import get_florence_tasks
 from ..core.smartlm_templates import update_template_settings, get_llm_models_path, get_config_value, TemplateContext, get_system_prompt
@@ -282,7 +282,7 @@ class RvLoader_SmartLoader_LM_v2:
             # Universal options
             "user_prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "Text input for all models"}),
             "context_size": ("INT", {"default": 8192, "min": 2048, "max": 131072, "step": 1024, "tooltip": "Context window size (GGUF: n_ctx, vLLM: max_model_len). VRAM: 8GB=2k-4k, 16GB=4k-8k, 24GB+=16k-32k. Model max: Qwen/Mistral=32k, Llama3=128k, Gemma2=8k"}),
-            "max_tokens": ("INT", {"default": 2048, "min": 64, "max": 16384, "step": 256, "tooltip": "Maximum output tokens (2k=short, 4k=detailed, 8k+=very detailed/multi-task)"}),
+            "max_tokens": ("INT", {"default": 2048, "min": 128, "max": 16384, "step": 128, "tooltip": "Maximum output tokens (2k=short, 4k=detailed, 8k+=very detailed/multi-task)"}),
             "memory_cleanup": ("BOOLEAN", {"default": True, "tooltip": "Clear unused memory before loading"}),
             "keep_model_loaded": ("BOOLEAN", {"default": False, "tooltip": "Keep model in VRAM"}),
             "seed": ("INT", {"default": 0, "min": -3, "max": 2**64 - 1, "control_after_generate": True, "tooltip": "Random seed"}),
@@ -341,9 +341,9 @@ class RvLoader_SmartLoader_LM_v2:
         import json
         import os
         import gc
-        import torch
+        import torch  # type: ignore
         from pathlib import Path
-        import folder_paths
+        import folder_paths  # type: ignore
         
         start_time = time.time()
         
@@ -571,7 +571,7 @@ class RvLoader_SmartLoader_LM_v2:
                     # This handles models in models/florence2/ etc.
                     if relative_local_path is None:
                         try:
-                            import folder_paths
+                            import folder_paths  # type: ignore
                             models_dir = Path(folder_paths.models_dir)
                             relative_local_path = model_path_obj.relative_to(models_dir).as_posix()
                             if model_path_obj.is_dir() and not relative_local_path.endswith('/'):
@@ -798,7 +798,7 @@ class RvLoader_SmartLoader_LM_v2:
         log.debug(_LOG_PREFIX, f"  ctx: {ctx.to_dict()}")
         
         # Load model
-        supports_context_size = loading_method in ("GGUF (llama-cpp-python)", "vLLM (Docker)", "vLLM (Native)", "SGLang (Docker)", "Ollama (Docker)", "llama.cpp (Docker)")
+        supports_context_size = loading_method in ("Transformers", "GGUF (llama-cpp-python)", "vLLM (Docker)", "vLLM (Native)", "SGLang (Docker)", "Ollama (Docker)", "llama.cpp (Docker)")
         model, processor, model_type = load_model_with_backend(
             loading_method=loading_method,
             model_family=model_family,
@@ -879,7 +879,7 @@ class RvLoader_SmartLoader_LM_v2:
                 def tensor_to_pil(tensor):
                     # Convert ComfyUI image tensor to PIL Image
                     from PIL import Image
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     
                     if tensor is None:
                         return None
@@ -988,7 +988,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     image_paths = []
@@ -1039,7 +1039,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     image_paths = []
@@ -1090,7 +1090,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     image_paths = []
@@ -1169,6 +1169,7 @@ class RvLoader_SmartLoader_LM_v2:
                     seed=seed,
                     repetition_penalty=repetition_penalty,
                     frame_count=frame_count,
+                    context_size=context_size,
                 )
             
             # Parse detection JSON if present (only for transformers result)
@@ -1181,7 +1182,7 @@ class RvLoader_SmartLoader_LM_v2:
         elif model_family == "Florence":
             # Florence-2 generation - check v5 compatibility first
             from ..core.smartlm_types import FLORENCE_COMPATIBLE
-            import transformers
+            import transformers  # type: ignore
             log.debug(_LOG_PREFIX, "  Using generate_florence2")
             
             if not FLORENCE_COMPATIBLE:
@@ -1298,6 +1299,7 @@ class RvLoader_SmartLoader_LM_v2:
                         convert_to_bboxes=convert_to_bboxes,
                         detection_filter_threshold=detection_filter_threshold,
                         nms_iou_threshold=nms_iou_threshold,
+                        context_size=context_size,
                     )
                     
                     all_results.append(phrase_result)
@@ -1343,6 +1345,7 @@ class RvLoader_SmartLoader_LM_v2:
                     convert_to_bboxes=convert_to_bboxes,
                     detection_filter_threshold=detection_filter_threshold,
                     nms_iou_threshold=nms_iou_threshold,
+                    context_size=context_size,
                 )
         
         elif model_family == "Mistral":
@@ -1424,7 +1427,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     image_paths = []
@@ -1475,7 +1478,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     image_paths = []
@@ -1526,7 +1529,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     image_paths = []
@@ -1578,7 +1581,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     image_paths = []
@@ -1642,6 +1645,7 @@ class RvLoader_SmartLoader_LM_v2:
                     do_sample=do_sample,
                     seed=seed,
                     repetition_penalty=repetition_penalty,
+                    context_size=context_size,
                 )
         
         elif model_family == "LLM (Text-Only)":
@@ -1783,6 +1787,7 @@ class RvLoader_SmartLoader_LM_v2:
                         repetition_penalty=repetition_penalty,
                         llm_mode=llm_mode_key,
                         instruction_template="",
+                        context_size=context_size,
                     )
                     raw_output = data.get("raw_output", result) if data else result
             # Store raw output (includes thinking tags) in data for debugging/analysis
@@ -1852,7 +1857,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     log.debug(_LOG_PREFIX, f"  Converting input_image to temp files, shape: {input_image.shape}")
@@ -1905,7 +1910,7 @@ class RvLoader_SmartLoader_LM_v2:
                 # Skip images for text-only tasks
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
-                    import numpy as np
+                    import numpy as np  # type: ignore
                     from PIL import Image as PILImage
                     
                     log.debug(_LOG_PREFIX, f"  Converting input_image to temp files, shape: {input_image.shape}")
@@ -1993,6 +1998,7 @@ class RvLoader_SmartLoader_LM_v2:
                     seed=seed,
                     repetition_penalty=repetition_penalty,
                     frame_count=frame_count,
+                    context_size=context_size,
                 )
         
         else:
@@ -2151,6 +2157,7 @@ class RvLoader_SmartLoader_LM_v2:
                         repetition_penalty=repetition_penalty,
                         frame_count=frame_count,
                         llm_mode=chained_llm_mode,
+                        context_size=context_size,
                     )
                 
                 # Collect result

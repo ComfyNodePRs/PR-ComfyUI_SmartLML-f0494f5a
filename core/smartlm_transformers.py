@@ -27,7 +27,7 @@
 
 import json
 import shutil
-import torch
+import torch  # type: ignore
 from pathlib import Path
 from typing import Any, Optional
 
@@ -42,7 +42,7 @@ _LOG_PREFIX = "Transformers"
 # TRANSFORMERS VERSION DETECTION
 # ==============================================================================
 
-import transformers
+import transformers  # type: ignore
 transformers_version = tuple(map(int, transformers.__version__.split('.')[:2])) if transformers.__version__[0].isdigit() else (4, 0)
 # Handle RC versions like "5.0.0rc1"
 if 'rc' in transformers.__version__.lower():
@@ -97,7 +97,7 @@ def florence_machine_key_to_display(mk: str) -> str:
 # ==============================================================================
 
 import re
-import numpy as np
+import numpy as np  # type: ignore
 from typing import Tuple, List
 from PIL import Image, ImageDraw, ImageFont
 
@@ -462,7 +462,8 @@ def _build_few_shot_prompt(llm_mode: str, user_content: str) -> str:
 def generate_transformers(smart_lm_instance, model_family: str, image: Any, prompt: str,
                           max_tokens: int, temperature: float, top_p: float, top_k: int,
                           seed: Optional[int], repetition_penalty: float, num_beams: int = 1, 
-                          do_sample: bool = True, **kwargs) -> Tuple[str, dict]:
+                          do_sample: bool = True, context_size: Optional[int] = None,
+                          **kwargs) -> Tuple[str, dict]:
     # Route to family-specific generator based on model_family.
     #
     # This is the main entry point for generating with any transformers-based model.
@@ -502,7 +503,8 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
         instruction_template = kwargs.get("instruction_template", "")
         log.debug(_LOG_PREFIX, f"  LLM text-only task with llm_mode '{llm_mode}', routing to _generate_llm")
         return _generate_llm(smart_lm_instance, prompt, max_tokens, temperature, top_p,
-                             top_k, seed, repetition_penalty, llm_mode, instruction_template)
+                             top_k, seed, repetition_penalty, llm_mode, instruction_template,
+                             context_size=context_size)
     
     # For vision models doing text-only tasks with llm_mode, prepend few-shot to prompt
     if image is None and llm_mode and model_family not in ("LLM", "Florence2"):
@@ -511,11 +513,13 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
     
     if model_family == "Mistral3":
         return _generate_mistral3(smart_lm_instance, image, prompt, max_tokens, temperature,
-                                  top_p, top_k, num_beams, do_sample, seed, repetition_penalty)
+                                  top_p, top_k, num_beams, do_sample, seed, repetition_penalty,
+                                  context_size=context_size)
     elif model_family in ("QwenVL", "Qwen"):
         frame_count = kwargs.get("frame_count", 8)
         return _generate_qwenvl(smart_lm_instance, image, prompt, max_tokens, temperature,
-                                top_p, top_k, num_beams, do_sample, seed, repetition_penalty, frame_count)
+                                top_p, top_k, num_beams, do_sample, seed, repetition_penalty, frame_count,
+                                context_size=context_size)
     elif model_family == "Florence2":
         text_input = kwargs.get("text_input")
         convert_to_bboxes = kwargs.get("convert_to_bboxes", True)
@@ -523,12 +527,14 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
         nms_iou_threshold = kwargs.get("nms_iou_threshold", 0.50)
         return _generate_florence2(smart_lm_instance, image, prompt, max_tokens, num_beams,
                                    do_sample, seed, repetition_penalty, text_input,
-                                   convert_to_bboxes, detection_filter_threshold, nms_iou_threshold)
+                                   convert_to_bboxes, detection_filter_threshold, nms_iou_threshold,
+                                   context_size=context_size)
     elif model_family == "LLM":
         llm_mode = kwargs.get("llm_mode", "direct_chat")
         instruction_template = kwargs.get("instruction_template", "")
         return _generate_llm(smart_lm_instance, prompt, max_tokens, temperature, top_p,
-                             top_k, seed, repetition_penalty, llm_mode, instruction_template)
+                             top_k, seed, repetition_penalty, llm_mode, instruction_template,
+                             context_size=context_size)
     elif model_family == "LLaVA":
         # Check if the actual model_type is Mllama (Llama 3.2 Vision)
         # LLaVA family includes both LLaVA and Mllama models, need to route correctly
@@ -544,13 +550,16 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
         if is_mllama:
             log.debug(_LOG_PREFIX, "  Routing to _generate_mllama (Llama 3.2 Vision)")
             return _generate_mllama(smart_lm_instance, image, prompt, max_tokens, temperature,
-                                    top_p, top_k, num_beams, do_sample, seed, repetition_penalty)
+                                    top_p, top_k, num_beams, do_sample, seed, repetition_penalty,
+                                    context_size=context_size)
         log.debug(_LOG_PREFIX, "  Routing to _generate_llava (standard LLaVA)")
         return _generate_llava(smart_lm_instance, image, prompt, max_tokens, temperature,
-                               top_p, top_k, num_beams, do_sample, seed, repetition_penalty)
+                               top_p, top_k, num_beams, do_sample, seed, repetition_penalty,
+                               context_size=context_size)
     elif model_family == "Mllama" or model_family == "Llama-Vision":
         return _generate_mllama(smart_lm_instance, image, prompt, max_tokens, temperature,
-                                top_p, top_k, num_beams, do_sample, seed, repetition_penalty)
+                                top_p, top_k, num_beams, do_sample, seed, repetition_penalty,
+                                context_size=context_size)
     else:
         raise ValueError(f"Unknown model family: {model_family}")
 
@@ -561,7 +570,8 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
 
 def _generate_mistral3(smart_lm_instance, image: Any, prompt: str, max_tokens: int, 
                        temperature: float, top_p: float, top_k: int, num_beams: int, 
-                       do_sample: bool, seed: Optional[int], repetition_penalty: float = 1.0) -> Tuple[str, dict]:
+                       do_sample: bool, seed: Optional[int], repetition_penalty: float = 1.0,
+                       context_size: Optional[int] = None) -> Tuple[str, dict]:
     # Generate with Mistral3 vision model using Transformers.
     #
     # This function uses HuggingFace Transformers for local inference.
@@ -736,6 +746,8 @@ def _generate_mistral3(smart_lm_instance, image: Any, prompt: str, max_tokens: i
         "num_beams": num_beams if num_beams > 1 else 1,
         "repetition_penalty": repetition_penalty,
     }
+    if context_size and context_size > 0:
+        gen_kwargs["max_length"] = context_size
     
     # Generate - tokenized already includes image_sizes from AutoProcessor
     try:
@@ -794,7 +806,7 @@ def _generate_mistral3(smart_lm_instance, image: Any, prompt: str, max_tokens: i
 def _generate_qwenvl(smart_lm_instance, image: Any, prompt: str, max_tokens: int, 
                      temperature: float, top_p: float, top_k: int, num_beams: int, 
                      do_sample: bool, seed: Optional[int], repetition_penalty: float = 1.0, 
-                     frame_count: int = 8) -> Tuple[str, dict]:
+                     frame_count: int = 8, context_size: Optional[int] = None) -> Tuple[str, dict]:
     # Generate with QwenVL using transformers (NOT GGUF).
     #
     # For GGUF models, use smartlm_qwenvl.generate_qwenvl_gguf() directly.
@@ -863,7 +875,7 @@ def _generate_qwenvl(smart_lm_instance, image: Any, prompt: str, max_tokens: int
     if hasattr(smart_lm_instance, 'is_quantized') and not smart_lm_instance.is_quantized:
         # Non-quantized: Use ComfyUI device management
         try:
-            import comfy.model_management as mm
+            import comfy.model_management as mm  # type: ignore
             device = mm.get_torch_device()
             offload_device = mm.unet_offload_device()
             smart_lm_instance.model.to(device)
@@ -955,6 +967,8 @@ def _generate_qwenvl(smart_lm_instance, image: Any, prompt: str, max_tokens: int
         "eos_token_id": stop_tokens,
         "pad_token_id": smart_lm_instance.tokenizer.pad_token_id,
     }
+    if context_size and context_size > 0:
+        kwargs["max_length"] = context_size
     
     if effective_beams == 1:
         kwargs.update({"do_sample": do_sample, "temperature": temperature, "top_p": top_p})
@@ -1026,7 +1040,7 @@ def _generate_qwenvl(smart_lm_instance, image: Any, prompt: str, max_tokens: int
     if not keep_loaded and hasattr(smart_lm_instance, 'is_quantized') and not smart_lm_instance.is_quantized and offload_device != device:
         try:
             smart_lm_instance.model.to(offload_device)
-            import comfy.model_management as mm
+            import comfy.model_management as mm  # type: ignore
             mm.soft_empty_cache()
         except Exception:
             pass
@@ -1135,7 +1149,7 @@ def _generate_florence2(base_instance, image: Any, task_or_prompt: str, max_toke
                         num_beams: int, do_sample: bool, seed: Optional[int], 
                         repetition_penalty: float = 1.0, text_input: Optional[str] = None,
                         convert_to_bboxes: bool = True, detection_filter_threshold: float = 0.80,
-                        nms_iou_threshold: float = 0.50) -> Tuple[str, dict]:
+                        nms_iou_threshold: float = 0.50, context_size: Optional[int] = None) -> Tuple[str, dict]:
     # Generate with Florence-2 - returns (text, parsed_data).
     #
     # Args:
@@ -1228,17 +1242,20 @@ def _generate_florence2(base_instance, image: Any, task_or_prompt: str, max_toke
     inputs = {k: v.to(dtype).to(device) if torch.is_tensor(v) and v.dtype.is_floating_point else v.to(device)
               for k, v in inputs.items()}
     
-    generated_ids = base_instance.model.generate(
-        input_ids=inputs["input_ids"],
-        pixel_values=inputs["pixel_values"],
-        max_new_tokens=max_tokens,
-        do_sample=do_sample,
-        num_beams=num_beams,
-        repetition_penalty=repetition_penalty if repetition_penalty and repetition_penalty > 0 else 1.0,
+    florence_gen_kwargs = {
+        "input_ids": inputs["input_ids"],
+        "pixel_values": inputs["pixel_values"],
+        "max_new_tokens": max_tokens,
+        "do_sample": do_sample,
+        "num_beams": num_beams,
+        "repetition_penalty": repetition_penalty if repetition_penalty and repetition_penalty > 0 else 1.0,
         # Note: use_cache=False for Florence2 because comfyui-florence2's modeling code
         # has a bug in prepare_inputs_for_generation that doesn't handle None past_key_values
-        use_cache=False,
-    )
+        "use_cache": False,
+    }
+    if context_size and context_size > 0:
+        florence_gen_kwargs["max_length"] = context_size
+    generated_ids = base_instance.model.generate(**florence_gen_kwargs)
     
     # Decode with skip_special_tokens=True to get clean text first
     results_clean = base_instance.processor.batch_decode(generated_ids, skip_special_tokens=True)[0]
@@ -1413,7 +1430,8 @@ def _generate_florence2(base_instance, image: Any, task_or_prompt: str, max_toke
 
 def _generate_llava(smart_lm_instance, image: Any, prompt: str, max_tokens: int,
                     temperature: float, top_p: float, top_k: int, num_beams: int,
-                    do_sample: bool, seed: Optional[int], repetition_penalty: float) -> Tuple[str, dict]:
+                    do_sample: bool, seed: Optional[int], repetition_penalty: float,
+                    context_size: Optional[int] = None) -> Tuple[str, dict]:
     # Generate with LLaVA vision-language model using Transformers.
     #
     # LLaVA models use a similar interface to other VLMs - processor handles
@@ -1441,7 +1459,7 @@ def _generate_llava(smart_lm_instance, image: Any, prompt: str, max_tokens: int,
     
     # Set seed if provided
     if seed is not None:
-        import torch
+        import torch  # type: ignore
         torch.manual_seed(seed)
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed)
@@ -1452,7 +1470,7 @@ def _generate_llava(smart_lm_instance, image: Any, prompt: str, max_tokens: int,
         if hasattr(image, 'convert'):
             pil_image = image
         elif isinstance(image, torch.Tensor):
-            import numpy as np
+            import numpy as np  # type: ignore
             from PIL import Image
             if image.dim() == 4:
                 image = image[0]
@@ -1531,6 +1549,8 @@ def _generate_llava(smart_lm_instance, image: Any, prompt: str, max_tokens: int,
             "pad_token_id": processor.tokenizer.pad_token_id or processor.tokenizer.eos_token_id,
             "use_cache": True,  # Enable KV cache for faster generation
         }
+        if context_size and context_size > 0:
+            gen_kwargs["max_length"] = context_size
         
         if do_sample and temperature > 0:
             gen_kwargs["temperature"] = temperature
@@ -1572,7 +1592,8 @@ def _generate_llava(smart_lm_instance, image: Any, prompt: str, max_tokens: int,
 
 def _generate_mllama(smart_lm_instance, image: Any, prompt: str, max_tokens: int,
                      temperature: float, top_p: float, top_k: int, num_beams: int,
-                     do_sample: bool, seed: Optional[int], repetition_penalty: float) -> Tuple[str, dict]:
+                     do_sample: bool, seed: Optional[int], repetition_penalty: float,
+                     context_size: Optional[int] = None) -> Tuple[str, dict]:
     # Generate with Llama 3.2 Vision (Mllama) model using Transformers.
     #
     # Mllama uses a cross-attention architecture where the text model attends to
@@ -1600,7 +1621,7 @@ def _generate_mllama(smart_lm_instance, image: Any, prompt: str, max_tokens: int
     
     # Set seed if provided
     if seed is not None:
-        import torch
+        import torch  # type: ignore
         torch.manual_seed(seed)
         if torch.cuda.is_available():
             torch.cuda.manual_seed_all(seed)
@@ -1611,7 +1632,7 @@ def _generate_mllama(smart_lm_instance, image: Any, prompt: str, max_tokens: int
         if hasattr(image, 'convert'):
             pil_image = image
         elif isinstance(image, torch.Tensor):
-            import numpy as np
+            import numpy as np  # type: ignore
             from PIL import Image
             if image.dim() == 4:
                 image = image[0]
@@ -1698,6 +1719,8 @@ def _generate_mllama(smart_lm_instance, image: Any, prompt: str, max_tokens: int
             "pad_token_id": processor.tokenizer.pad_token_id or processor.tokenizer.eos_token_id,
             "use_cache": True,  # Enable KV cache for faster generation
         }
+        if context_size and context_size > 0:
+            gen_kwargs["max_length"] = context_size
         
         if do_sample and temperature > 0:
             gen_kwargs["temperature"] = temperature
@@ -1739,7 +1762,8 @@ def _generate_mllama(smart_lm_instance, image: Any, prompt: str, max_tokens: int
 
 def _generate_llm(smart_lm_instance, prompt: str, max_tokens: int, temperature: float,
                   top_p: float, top_k: int, seed: Optional[int], repetition_penalty: float,
-                  llm_mode: str, instruction_template: str) -> Tuple[str, dict]:
+                  llm_mode: str, instruction_template: str,
+                  context_size: Optional[int] = None) -> Tuple[str, dict]:
     # Generate text-only completion with LLM (no images) - transformers path only.
     #
     # For GGUF models, use smartlm_llm.generate_llm() which handles both.
@@ -1768,7 +1792,7 @@ def _generate_llm(smart_lm_instance, prompt: str, max_tokens: int, temperature: 
     
     # Set seed if provided
     if seed is not None:
-        from transformers import set_seed
+        from transformers import set_seed  # type: ignore
         import hashlib
         seed_bytes = str(seed).encode('utf-8')
         hash_object = hashlib.sha256(seed_bytes)
@@ -1831,16 +1855,18 @@ def _generate_llm(smart_lm_instance, prompt: str, max_tokens: int, temperature: 
         # Tokenize and generate
         inputs = smart_lm_instance.processor(input_text, return_tensors="pt").to(smart_lm_instance.model.device)
         
-        outputs = smart_lm_instance.model.generate(
-            **inputs,
-            max_new_tokens=max_tokens,
-            temperature=temperature,
-            top_p=top_p,
-            top_k=top_k,
-            repetition_penalty=repetition_penalty,
-            do_sample=temperature > 0,
-            pad_token_id=smart_lm_instance.processor.eos_token_id
-        )
+        llm_gen_kwargs = {
+            "max_new_tokens": max_tokens,
+            "temperature": temperature,
+            "top_p": top_p,
+            "top_k": top_k,
+            "repetition_penalty": repetition_penalty,
+            "do_sample": temperature > 0,
+            "pad_token_id": smart_lm_instance.processor.eos_token_id,
+        }
+        if context_size and context_size > 0:
+            llm_gen_kwargs["max_length"] = context_size
+        outputs = smart_lm_instance.model.generate(**inputs, **llm_gen_kwargs)
         
         # Decode only the generated tokens (skip input)
         generated_tokens = outputs[0][inputs['input_ids'].shape[1]:]

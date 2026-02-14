@@ -54,7 +54,7 @@ _LOG_PREFIX = ""
 def download_with_progress(url: str, path: str, name: str) -> None:
     # Download file with progress bar
     import urllib.request
-    from tqdm import tqdm
+    from tqdm import tqdm #type: ignore
     from .common import is_safe_url
     
     # Security: validate URL to prevent SSRF
@@ -333,7 +333,7 @@ def get_hf_file_hash(repo_id: str, filename: str) -> str | None:
     # Returns:
     #     SHA256 hash string or None if not available
     try:
-        from huggingface_hub import hf_hub_url, get_hf_file_metadata
+        from huggingface_hub import hf_hub_url, get_hf_file_metadata #type: ignore
         
         url = hf_hub_url(repo_id=repo_id, filename=filename, repo_type="model")
         metadata = get_hf_file_metadata(url=url)
@@ -361,7 +361,7 @@ def get_llm_model_list() -> List[str]:
         return _model_list_cache.copy()
     
     try:
-        import folder_paths
+        import folder_paths #type: ignore
         
         llm_dir = get_llm_models_path()
         florence2_dir = Path(folder_paths.models_dir) / "florence2"
@@ -725,7 +725,7 @@ def verify_model_integrity(model_path: Path, repo_id: str = None, hf_filename: s
             # If no cached hash, try to get it from HuggingFace
             if not expected_hash and repo_id:
                 try:
-                    from huggingface_hub import hf_hub_url, get_hf_file_metadata
+                    from huggingface_hub import hf_hub_url, get_hf_file_metadata #type: ignore
                     
                     # Use provided hf_filename if available (for renamed files), otherwise use local filename
                     lookup_filename = hf_filename if hf_filename else file_path.name
@@ -914,7 +914,7 @@ def download_missing_files(
         return False
     
     try:
-        from huggingface_hub import hf_hub_download
+        from huggingface_hub import hf_hub_download #type: ignore
     except ImportError:
         log.error(_LOG_PREFIX, "huggingface_hub not installed, cannot download missing files")
         return False
@@ -1178,7 +1178,7 @@ def redownload_corrupted_files(
         return False
     
     try:
-        from huggingface_hub import hf_hub_download
+        from huggingface_hub import hf_hub_download #type: ignore
     except ImportError:
         log.error(_LOG_PREFIX, "huggingface_hub not installed, cannot re-download individual files")
         return False
@@ -1460,7 +1460,7 @@ def _verify_fp8_tensors(model_path: Path) -> bool:
     # Returns:
     #     True if actual FP8 tensors are found
     try:
-        from safetensors import safe_open
+        from safetensors import safe_open #type: ignore
         
         sf_files = list(model_path.glob("*.safetensors"))
         if not sf_files:
@@ -1637,7 +1637,7 @@ def detect_fp8_model(model_path: Path) -> bool:
     # Check safetensors metadata for tensor dtype info
     # Use metadata check instead of loading tensors (much faster)
     try:
-        import safetensors
+        import safetensors #type: ignore
         sf_files = list(model_path.glob("*.safetensors"))
         if sf_files:
             # Read file metadata without loading tensors
@@ -1670,7 +1670,7 @@ def discover_models_in_folder(folder_path: Path = None) -> List[dict]:
     # Returns:
     #     List of dicts with keys: name, path, family, is_gguf, is_folder, is_fp8
     try:
-        import folder_paths
+        import folder_paths #type: ignore
         from .smartlm_types import get_model_family_from_name
         
         models = []
@@ -1856,7 +1856,7 @@ def ensure_mmproj_path(
     # Returns:
     #     Absolute path to mmproj file, or None if not available
     import re
-    import folder_paths
+    import folder_paths #type: ignore
     
     mmproj_path = template_info.get("mmproj_path", "")
     mmproj_url = template_info.get("mmproj_url", "")
@@ -1995,7 +1995,7 @@ def ensure_model_path(
     max_retries = get_config_value("retry_download_attempts", 2)
     
     # For Florence2 models, also check the models/florence2/ folder (used by comfyui-florence2 node)
-    import folder_paths
+    import folder_paths #type: ignore
     florence2_base = Path(folder_paths.models_dir) / "florence2"
     # For QwenVL models, also check the models/llm/Qwen-VL/ folder (used by other ComfyUI nodes)
     qwenvl_base = models_base / "Qwen-VL"
@@ -2192,7 +2192,7 @@ def ensure_model_path(
                 raise ValueError(f"Invalid URL format: {repo_id}")
         elif repo_id:
             log.msg(_LOG_PREFIX, f"Downloading {repo_id} to {target_path}")
-            from huggingface_hub import snapshot_download
+            from huggingface_hub import snapshot_download #type: ignore
             
             download_kwargs = {
                 "repo_id": repo_id,

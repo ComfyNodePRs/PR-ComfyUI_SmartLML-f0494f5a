@@ -24,7 +24,7 @@
 import sys
 from typing import Optional, Any
 from pathlib import Path
-import torch
+import torch #type: ignore
 
 from .logger import log
 
@@ -33,7 +33,7 @@ _LOG_PREFIX = "Florence-2"
 
 
 # Transformers version detection
-import transformers
+import transformers #type: ignore
 transformers_version = tuple(map(int, transformers.__version__.split('.')[:2])) if transformers.__version__[0].isdigit() else (4, 0)
 if 'rc' in transformers.__version__.lower():
     transformers_version = (5, 0)
@@ -156,7 +156,7 @@ def load_florence2_model(model_path: str, **load_kwargs) -> Any:
     if transformers_version >= (5, 0):
         # Try to load config to check for v5-incompatible attributes
         try:
-            from transformers import AutoConfig
+            from transformers import AutoConfig #type: ignore
             config = AutoConfig.from_pretrained(model_path, trust_remote_code=True)
             
             # Check for known v5-incompatible attributes
@@ -202,7 +202,7 @@ def load_florence2_model(model_path: str, **load_kwargs) -> Any:
     if requested_attn == 'auto':
         # Check if flash-attn is available
         try:
-            import flash_attn
+            import flash_attn #type: ignore
             load_kwargs['attn_implementation'] = 'flash_attention_2'
             requested_attn = 'flash_attention_2'
             log.msg(_LOG_PREFIX, "Auto mode: Selected flash_attention_2 (flash-attn available)")
@@ -229,13 +229,13 @@ def load_florence2_model(model_path: str, **load_kwargs) -> Any:
     
     # Fallback to AutoModel (v4 compatible)
     # Note: v5 incompatibility already checked above, should not reach here with v5
-    from transformers import AutoModelForCausalLM
+    from transformers import AutoModelForCausalLM #type: ignore
     log.msg(_LOG_PREFIX, f"Loading from {source} with AutoModelForCausalLM: {model_path}")
     
     # For transformers < 4.51.0, apply flash_attn workaround (matching comfyui-florence2)
     if transformers.__version__ < '4.51.0':
         from unittest.mock import patch
-        from transformers.dynamic_module_utils import get_imports
+        from transformers.dynamic_module_utils import get_imports #type: ignore
         
         def fixed_get_imports(filename):
             # Workaround for unnecessary flash_attn requirement
@@ -365,7 +365,7 @@ def load_florence2_processor(model_path: str, **kwargs) -> Any:
     # v5: Try native Florence2Processor for better compatibility
     if transformers_version >= (5, 0):
         try:
-            from transformers import Florence2Processor as NativeFlorenceProcessor
+            from transformers import Florence2Processor as NativeFlorenceProcessor #type: ignore
             try:
                 processor = NativeFlorenceProcessor.from_pretrained(
                     model_path,
@@ -383,7 +383,7 @@ def load_florence2_processor(model_path: str, **kwargs) -> Any:
             log.warning(_LOG_PREFIX, "Native Florence2Processor not available, using AutoProcessor")
     
     # v4 or fallback: Use AutoProcessor
-    from transformers import AutoProcessor
+    from transformers import AutoProcessor #type: ignore
     processor = AutoProcessor.from_pretrained(
         model_path,
         trust_remote_code=True,

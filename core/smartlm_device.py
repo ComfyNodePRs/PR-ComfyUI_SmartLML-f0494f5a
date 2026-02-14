@@ -22,7 +22,7 @@
 # Used by the SmartLM core loader and related modules (device/VRAM helpers).
 
 import gc
-import torch
+import torch #type: ignore
 import psutil
 from pathlib import Path
 from typing import Dict, Optional, Any
@@ -31,7 +31,7 @@ from .logger import log
 from .common import cleanup_memory_before_load
 from .smartlm_templates import get_llm_models_path
 
-_LOG_PREFIX = "SmartLM"
+_LOG_PREFIX = "Device"
 
 
 # ============================================================================
@@ -47,7 +47,7 @@ def _check_llama_cpp():
     global LLAMA_CPP_AVAILABLE, LLAMA_CPP_MODULE
     
     try:
-        import llama_cpp
+        import llama_cpp #type: ignore
         LLAMA_CPP_MODULE = "llama_cpp"
         LLAMA_CPP_AVAILABLE = True
         return True
@@ -76,7 +76,7 @@ def log_llama_cpp_status():
         return
     
     try:
-        import llama_cpp
+        import llama_cpp #type: ignore
         version = getattr(llama_cpp, '__version__', 'unknown')
         log.msg(_LOG_PREFIX, f"llama-cpp-python version: {version}")
         
@@ -424,7 +424,7 @@ def cleanup_temp_gguf_files(model_path: str = None):
     # Args:
     #     model_path: Optional specific path to clean, otherwise cleans LLM folder
     try:
-        import folder_paths
+        import folder_paths #type: ignore
         
         if model_path:
             # Clean specific model folder
@@ -465,7 +465,7 @@ def auto_select_attention() -> str:
     #     Attention mode: "flash_attention_2", "sdpa", or "eager"
     # Try flash_attention_2 first
     try:
-        import flash_attn
+        import flash_attn #type: ignore
         return "flash_attention_2"
     except ImportError:
         pass

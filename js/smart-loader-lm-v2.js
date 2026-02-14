@@ -688,9 +688,10 @@ function updateWidgetVisibility(node, loadingMethod, modelFamily, skipPerformanc
     // Hide for Ollama/llama.cpp Docker (they handle quantization internally via GGUF)
     setWidgetVisible(node, "quantization", isTransformers || isVLLM);
     setWidgetVisible(node, "attention_mode", isTransformers);
-    // Context size: show for vision models using GGUF/llama.cpp Docker (images consume many tokens)
-    // Hide for LLM (Text-Only) - text inputs are small, max_tokens controls output length
-    setWidgetVisible(node, "context_size", (isGGUF || isLlamaCppDocker) && !isLLM);
+    // Context size: controls max_length (total input+output tokens) for Transformers,
+    // n_ctx for GGUF, and context window for llama.cpp Docker.
+    // Limits VRAM usage by capping context window instead of using model's full max_position_embeddings.
+    setWidgetVisible(node, "context_size", isTransformers || isGGUF || isLlamaCppDocker);
     // MMProj source: for GGUF and llama.cpp Docker (both use local GGUF files with mmproj)
     // Hide for LLM (Text-Only) - text-only models don't use vision projectors
     const needsMMProj = (isGGUF || isLlamaCppDocker) && !isLLM;

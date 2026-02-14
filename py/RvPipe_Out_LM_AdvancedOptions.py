@@ -87,7 +87,7 @@ def load_advanced_defaults():
     # Checks user config folder first, falls back to repo defaults.
     # Used for initializing widget default values.
     # Note: Saving is handled by JavaScript via POST endpoint.
-    import folder_paths
+    import folder_paths #type: ignore
     user_config = os.path.join(folder_paths.models_dir, "Eclipse", "config", "smartlm_advanced_defaults.json")
     repo_config = os.path.join(os.path.dirname(os.path.dirname(__file__)), "templates", "config", "smartlm_advanced_defaults.json")
     

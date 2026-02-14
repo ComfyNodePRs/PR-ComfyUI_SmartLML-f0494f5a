@@ -251,11 +251,8 @@ class TemplateContext:
                 "attention_mode": self.attention_mode,
                 "max_tokens": self.max_tokens,
                 "default_task": self.default_task,
+                "context_size": self.context_size,
             }
-            
-            # Add context_size only for methods that use it
-            if self.loading_method in ("GGUF (llama-cpp-python)", "vLLM (Docker)", "vLLM (Native)", "SGLang (Docker)", "Ollama (Docker)", "llama.cpp (Docker)"):
-                fields_to_save["context_size"] = self.context_size
             
             # Track what changed (only save if value exists AND is different from stored)
             changes = []
@@ -296,8 +293,8 @@ _SMARTLML_CONFIG_DIR = None
 
 def _get_folder_paths():
     # Lazy import folder_paths to avoid circular imports
-    import folder_paths
-    return folder_paths
+    import folder_paths #type: ignore
+    return folder_paths #type: ignore
 
 
 def _get_smartlml_template_dir() -> Path:
@@ -460,7 +457,7 @@ def get_llm_models_path() -> Path:
     #
     # Returns:
     #     Path to LLM models directory
-    import folder_paths
+    import folder_paths #type: ignore
     
     llm_path = get_config_value("llm_models_path", "LLM")
     path = Path(llm_path)
@@ -516,7 +513,7 @@ def initialize_llm_paths() -> bool:
     #
     # Returns:
     #     bool: True if paths were updated, False if no update was needed
-    import folder_paths
+    import folder_paths #type: ignore
     
     # Get current values from config (fallback to "LLM" if empty or not set)
     current_relative = get_config_value("llm_models_path", "LLM")
@@ -1275,7 +1272,7 @@ def load_prompt_configs():
     
     # Show transformers version
     try:
-        import transformers
+        import transformers #type: ignore
         log.msg(_LOG_PREFIX, f"Transformers version: {transformers.__version__}")
     except Exception:
         log.warning(_LOG_PREFIX, "Transformers not found")

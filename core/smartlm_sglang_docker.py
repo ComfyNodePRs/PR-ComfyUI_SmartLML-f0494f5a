@@ -897,7 +897,7 @@ def is_sglang_serving_model(model_path: str) -> Optional[str]:
     #     str: The model ID if found
     #     None: If server not running or model not found
     try:
-        from openai import OpenAI
+        from openai import OpenAI #type: ignore
         
         if not is_sglang_enabled():
             return None
@@ -953,7 +953,7 @@ def load_sglang(
     # Returns:
     #     Dict with SGLang client info, or None if unavailable
     try:
-        from openai import OpenAI
+        from openai import OpenAI #type: ignore
     except ImportError:
         log.warning(_LOG_PREFIX, "Requires openai package: pip install openai")
         return None
