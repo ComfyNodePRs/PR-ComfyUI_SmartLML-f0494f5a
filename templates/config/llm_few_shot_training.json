@@ -1,6 +1,246 @@
 {
-  "_description": "Few-shot training examples for text-only LLM. Each mode has its instruction template and optional examples. System prompts come from smartlm_prompt_defaults.json.",
+  "_description": "Few-shot training examples for LLM and vision tasks. Each mode has its instruction template and optional examples. System prompts come from smartlm_prompt_defaults.json. Vision tasks use text-only examples to guide output style (no example images needed).",
   
+  "simple_description": {
+    "display_name": "Simple Description",
+    "instruction_template": "",
+    "examples": [
+      {
+        "role": "user",
+        "content": "Describe this image concisely."
+      },
+      {
+        "role": "assistant",
+        "content": "A young woman with wavy auburn hair reclines on rumpled white sheets, her bare shoulders and chest exposed as she gazes sleepily toward the camera in soft morning light."
+      },
+      {
+        "role": "user",
+        "content": "Describe this image concisely."
+      },
+      {
+        "role": "assistant",
+        "content": "A muscular man stands shirtless in a sunlit doorway, sweat tracing the lines of his defined abs and arms as he leans against the frame with a relaxed posture."
+      },
+      {
+        "role": "user",
+        "content": "Describe this image concisely."
+      },
+      {
+        "role": "assistant",
+        "content": "A nude woman bends forward over a kitchen counter, her breasts hanging freely as she reaches for a mug on the top shelf, her toned back and round buttocks fully visible from behind."
+      },
+      {
+        "role": "user",
+        "content": "Describe this image concisely."
+      },
+      {
+        "role": "assistant",
+        "content": "A shirtless man pins a woman in a sundress against a brick wall, one hand gripping her raised thigh while she wraps her arms around his neck, their lips locked in a deep kiss."
+      }
+    ]
+  },
+
+  "detailed_description": {
+    "display_name": "Detailed Description",
+    "instruction_template": "",
+    "examples": [
+      {
+        "role": "user",
+        "content": "Describe this image in detail."
+      },
+      {
+        "role": "assistant",
+        "content": "A woman with long dark hair cascading over her bare shoulders sits on the edge of a bed, her nude torso fully visible with small breasts and a slender waist. She looks over her shoulder toward the viewer with parted lips and half-closed eyes. The bedsheets are tangled around her hips, and warm golden light from a nearby window casts soft shadows across her skin."
+      },
+      {
+        "role": "user",
+        "content": "Describe this image in detail."
+      },
+      {
+        "role": "assistant",
+        "content": "A fit man with short cropped hair lies on his back on a dark leather couch, completely naked with his muscular legs slightly apart and one arm resting behind his head. His defined chest rises and falls naturally, and a thin trail of hair runs down his toned stomach. The room is dimly lit by a floor lamp casting amber tones across his skin."
+      },
+      {
+        "role": "user",
+        "content": "Describe this image in detail."
+      },
+      {
+        "role": "assistant",
+        "content": "A nude woman is on all fours on a yoga mat, arching her back deeply in a cat-cow stretch. Her spine curves dramatically, pushing her round buttocks upward and her bare breasts toward the floor. Her long dark hair hangs loosely around her face as she gazes forward with focused concentration. The muscles along her arms and thighs are visibly engaged, and her spread fingers press firmly into the mat. A bright, airy studio with wooden floors and large windows provides clean natural lighting."
+      },
+      {
+        "role": "user",
+        "content": "Describe this image in detail."
+      },
+      {
+        "role": "assistant",
+        "content": "A naked couple lies entangled on a rumpled bed. The woman is on her back with one leg hooked over the man's hip, her breasts exposed and her head tilted back with closed eyes and parted lips. The man lies half on top of her, his muscular arm wrapped under her shoulders, his face buried in her neck. Their lower bodies are pressed together beneath a thin sheet that barely covers their hips. Both have flushed skin and disheveled hair, suggesting recent physical intimacy. Warm lamp light from a nightstand casts golden tones across the scene."
+      }
+    ]
+  },
+
+  "ultra_detailed_description": {
+    "display_name": "Ultra Detailed Description",
+    "instruction_template": "",
+    "examples": [
+      {
+        "role": "user",
+        "content": "Describe everything visible in this image."
+      },
+      {
+        "role": "assistant",
+        "content": "A curvaceous woman with platinum blonde hair tied in a loose bun stands in a steamy bathroom, her full nude body reflected in a foggy mirror behind her. Water droplets cling to her large breasts, round hips, and thick thighs. She holds a white towel loosely at her side, not covering anything. Her skin is flushed pink from the heat, with visible tan lines across her chest and hips. The bathroom features pale marble tiles, a glass shower enclosure with condensation, and soft recessed lighting that gives her wet skin a luminous quality. Her expression is relaxed and unguarded, lips slightly parted, looking directly ahead."
+      },
+      {
+        "role": "user",
+        "content": "Describe everything visible in this image."
+      },
+      {
+        "role": "assistant",
+        "content": "A tall, athletic man with dark skin and close-shaved hair stands naked in the center of a minimalist studio, his full body on display against a plain white backdrop. His broad shoulders taper to a narrow waist, with well-defined pectorals, prominent abs, and powerful quadriceps. Both arms hang naturally at his sides, and his body is lightly oiled, giving his muscles a sculptural sheen under the even studio lighting. A single directional light from the upper left creates subtle shadows that accentuate the contours of his deltoids and obliques. His gaze is calm and direct, jaw relaxed, conveying quiet confidence."
+      },
+      {
+        "role": "user",
+        "content": "Describe everything visible in this image."
+      },
+      {
+        "role": "assistant",
+        "content": "A nude woman straddles a shirtless man on a low armchair in what appears to be a modern apartment living room. She faces him, knees planted on either side of his thighs, her back arched and head thrown back so her long wavy hair cascades down to her lower back. Her bare breasts with small pink nipples are thrust forward, and her toned abdominal muscles are tensed from the arch. Her hands grip his broad shoulders for balance. The man reclines slightly, both hands on her waist, fingers pressing into the soft skin above her hip bones. He is muscular with a light dusting of chest hair and a visible five o'clock shadow. His jeans are unbuttoned but still on. Behind them, a floor-to-ceiling window shows a nighttime cityscape with scattered lights. A glass of red wine sits untouched on a side table, and a discarded blouse and bra lie on the hardwood floor nearby. The room is lit primarily by the city glow and a single table lamp with a warm amber bulb."
+      }
+    ]
+  },
+
+  "cinematic_description": {
+    "display_name": "Cinematic Description",
+    "instruction_template": "",
+    "examples": [
+      {
+        "role": "user",
+        "content": "Describe this scene cinematically."
+      },
+      {
+        "role": "assistant",
+        "content": "A woman with tousled red hair lies face-down on satin sheets, her bare back arching gracefully as late-afternoon light streams through venetian blinds, painting golden stripes across her pale skin and the curve of her exposed buttocks. One arm is tucked beneath a pillow, the other draped lazily toward the floor. The shallow depth of field blurs the dark headboard and scattered clothing in the background, drawing focus to the interplay of light and shadow on her relaxed form. The color palette is warm — deep burgundy sheets against honeyed skin tones — evoking an intimate, unhurried atmosphere."
+      },
+      {
+        "role": "user",
+        "content": "Describe this scene cinematically."
+      },
+      {
+        "role": "assistant",
+        "content": "In a rain-streaked phone booth, a man presses a woman against the glass, their soaked clothing clinging to every contour. His shirt is torn open, revealing a heaving chest, while her wet blouse has become translucent over her braless breasts. His hands cup her face as he kisses her urgently, water running in rivulets down their intertwined arms. She grips the front of his belt with one hand, the other braced against the fogged glass behind her. A rack focus shifts from the sharp detail of rain droplets on the booth exterior to their blurred, passionate silhouettes inside. The neon glow of a nearby bar sign bleeds crimson and violet through the wet glass, bathing them in moody, saturated color. The framing is tight and claustrophobic, emphasizing the intensity of the encounter."
+      }
+    ]
+  },
+
+  "image_analysis": {
+    "display_name": "Image Analysis",
+    "instruction_template": "",
+    "examples": [
+      {
+        "role": "user",
+        "content": "Analyze this image thoroughly."
+      },
+      {
+        "role": "assistant",
+        "content": "A young woman with shoulder-length black hair and light skin kneels on a wooden floor, nude except for a thin silver necklace. Her body is slender with visible collarbones and small breasts. She holds a large hardcover book open in her lap, partially obscuring her lower torso. Her posture is upright with squared shoulders, and her expression is focused on the pages. The setting appears to be a sparse apartment with a bookshelf against the wall and natural daylight coming from a window to the right. The composition places her off-center, with negative space on the left suggesting a deliberate artistic framing choice."
+      },
+      {
+        "role": "user",
+        "content": "Analyze this image thoroughly."
+      },
+      {
+        "role": "assistant",
+        "content": "A woman performs a deep backbend on a gymnastics mat, her fully nude body forming a dramatic arch with hands and feet planted on the floor. Her medium-sized breasts flatten slightly against gravity, nipples pointing toward the ceiling. Her ribcage is sharply defined from the extreme extension, and the muscles of her thighs and arms are visibly strained to hold the position. Her stomach is concave, hip bones prominent. Her hair pools on the mat beneath her head. The pose displays exceptional flexibility, with her pelvis raised to the highest point of the arch. The setting is a plain gym with rubber flooring and fluorescent overhead lighting, creating even illumination with minimal shadows."
+      }
+    ]
+  },
+
+  "detailed_analysis": {
+    "display_name": "Detailed Analysis",
+    "instruction_template": "",
+    "examples": [
+      {
+        "role": "user",
+        "content": "Provide a detailed analysis of this image."
+      },
+      {
+        "role": "assistant",
+        "content": "Two people embrace on a narrow balcony overlooking a city at dusk. The woman, with curly brown hair falling past her shoulders, has her back to the viewer, her bare skin visible from neck to waist where a loosely draped sheet begins. The man facing her is shirtless with a lean, toned build, his hands resting on her lower back just above the sheet line. Their foreheads touch, eyes closed, in an intimate moment. The background shows blurred city lights in orange and blue tones. The composition creates a strong silhouette effect against the twilight sky, emphasizing their intertwined forms."
+      },
+      {
+        "role": "user",
+        "content": "Provide a detailed analysis of this image."
+      },
+      {
+        "role": "assistant",
+        "content": "A man kneels behind a nude woman who is bent forward over a padded bench, his bare chest pressed against her back and both arms wrapped around her midsection. Her large breasts hang beneath her, compressed slightly against his forearms. Her hands grip the far edge of the bench, knuckles white from the tension, and her face is turned to the side showing a flushed complexion with eyes squeezed shut and mouth open. His face is partially hidden behind her shoulder, lips grazing her neck. Both bodies display a sheen of perspiration. The musculature of his arms and shoulders is sharply defined from exertion, and her back muscles are visible beneath the skin from her braced posture. The environment is a dimly lit room with a single overhead spotlight creating a dramatic cone of light around them, leaving the periphery in deep shadow. The image emphasizes physical intensity and raw, unposed intimacy."
+      }
+    ]
+  },
+
+  "video_summary": {
+    "display_name": "Video Summary",
+    "instruction_template": "",
+    "examples": [
+      {
+        "role": "user",
+        "content": "Describe this video in detail."
+      },
+      {
+        "role": "assistant",
+        "content": "A woman with long blonde hair walks slowly along a deserted beach at sunset, initially shown from behind in a wide shot wearing a flowing white sundress. The camera tracks alongside her as she pauses, turns toward the ocean, and lets the dress slip from her shoulders to reveal her nude back and hips. She wades into the shallow surf up to her knees, arms outstretched, as the camera orbits to a frontal medium shot capturing her bare chest and relaxed expression. The sequence ends with a slow zoom out as she stands waist-deep, waves lapping against her body, silhouetted against the orange and pink sky."
+      },
+      {
+        "role": "user",
+        "content": "Describe this video in detail."
+      },
+      {
+        "role": "assistant",
+        "content": "The clip opens on a couple in a dimly lit bedroom. The man, shirtless with dark tattoos running down both arms, sits on the edge of the bed while the woman stands between his knees facing him, slowly pulling her tank top over her head to reveal bare breasts. He places his hands on her hips as she steps closer, and she tilts his chin up with one finger before leaning down to kiss him. The camera shifts to a side angle as he pulls her onto the bed, rolling on top of her. She wraps her legs around his waist, his back muscles flexing as he supports his weight on both arms. The final frames show them pressed together from a low overhead angle, her fingers digging into his shoulder blades, both breathing heavily, with tangled sheets framing the edges of the shot. The lighting is warm and low-key throughout, dominated by a single bedside candle."
+      }
+    ]
+  },
+
+  "tags": {
+    "display_name": "Tags",
+    "instruction_template": "",
+    "examples": [
+      {
+        "role": "user",
+        "content": "Generate tags for this image."
+      },
+      {
+        "role": "assistant",
+        "content": "1woman, long dark hair, nude, small breasts, nipples, slender body, sitting, bed, white sheets, morning light, window, soft lighting, bare shoulders, relaxed expression, looking at viewer, intimate, warm tones"
+      },
+      {
+        "role": "user",
+        "content": "Generate tags for this image."
+      },
+      {
+        "role": "assistant",
+        "content": "1man, muscular body, shirtless, jeans, standing, urban alley, graffiti wall, tattoos, arm sleeve tattoo, short hair, beard, confident pose, dramatic lighting, shadows, gritty atmosphere"
+      },
+      {
+        "role": "user",
+        "content": "Generate tags for this image."
+      },
+      {
+        "role": "assistant",
+        "content": "1woman, nude, bending over, bent at waist, round buttocks, from behind, long legs, high heels, kitchen, countertop, reaching up, back muscles, arched spine, bare skin, natural lighting, candid pose"
+      },
+      {
+        "role": "user",
+        "content": "Generate tags for this image."
+      },
+      {
+        "role": "assistant",
+        "content": "2people, 1man, 1woman, kissing, passionate, against wall, woman lifted, legs wrapped around waist, shirtless man, muscular arms, holding thighs, her arms around neck, dress hiked up, exposed thighs, brick wall, alley, night, streetlight, intense, raw emotion"
+      }
+    ]
+  },
+
   "tags_to_natural_language": {
     "display_name": "Tags to Natural Language",
     "instruction_template": "Convert these tags into a natural language prompt: \"{prompt}\"",
@@ -44,6 +284,22 @@
       {
         "role": "assistant",
         "content": "A naked muscular man stands in a locker room after his workout, his chiseled abs and full body on display. Water droplets cling to his wet skin from a recent shower, and he casually drapes a towel over one broad shoulder. His powerful physique shows the results of dedicated training, with defined muscles visible from head to toe."
+      },
+      {
+        "role": "user",
+        "content": "Convert these tags into a natural language prompt: \"2people, 1woman, 1man, nude, bedroom, kissing, straddling, woman_on_top, large_breasts, hands_on_hips, passionate, messy_hair, dim_lighting, tangled_sheets\""
+      },
+      {
+        "role": "assistant",
+        "content": "A nude woman straddles a man on a dimly lit bed, her large breasts pressing against his chest as they share a passionate kiss. Her messy hair falls around their faces while his hands grip her hips firmly. The sheets are tangled around their lower bodies from their intimate encounter. Dim bedroom lighting casts warm shadows across their intertwined forms, intensifying the raw passion of the moment."
+      },
+      {
+        "role": "user",
+        "content": "Convert these tags into a natural language prompt: \"1woman, nude, kneeling, hands_and_knees, arching_back, looking_over_shoulder, round_buttocks, long_hair, bedroom, white_sheets, soft_lighting, seductive_expression\""
+      },
+      {
+        "role": "assistant",
+        "content": "A nude woman kneels on all fours on a bed with white sheets, arching her back so her round buttocks are prominently raised. She looks over her shoulder toward the viewer with a seductive expression, her long hair cascading down one side. The soft bedroom lighting accentuates every curve of her body, from the arch of her spine to the fullness of her hips."
       }
     ]
   },
@@ -75,6 +331,22 @@
       {
         "role": "assistant",
         "content": "A graceful dancer captured mid-performance in an elaborate stage costume that reveals her lithe, flexible body in an artistic pose. The form-fitting outfit accentuates her slender waist and long, toned legs extended in an elegant arabesque. Sheer fabric and strategic cutouts showcase her athletic physique while sequins and beadwork catch the colorful stage lights. Her arms extend gracefully, muscles defined beneath smooth skin. Her expression conveys intense emotion and artistic passion. Dramatic theatrical lighting creates bold shadows that emphasize her body's lines and the fluidity of movement frozen in time."
+      },
+      {
+        "role": "user",
+        "content": "Refine, expand and improve this prompt with more visual details and better structure: \"naked woman bending over\""
+      },
+      {
+        "role": "assistant",
+        "content": "A woman with long dark hair bends forward at the waist, her fully nude body on display in a brightly lit studio. Her large breasts hang freely, nipples pointing downward, as she reaches toward her toes with her fingertips. Her round buttocks are prominently raised, and the curve of her spine creates an elegant arch from shoulders to hips. Her toned legs are straight and slightly apart, calf muscles defined. The plain white background and even studio lighting leave no detail in shadow, clearly revealing every contour of her body, the dimples of her lower back, and the subtle muscle definition across her thighs and glutes."
+      },
+      {
+        "role": "user",
+        "content": "Refine, expand and improve this prompt with more visual details and better structure: \"couple in bed together\""
+      },
+      {
+        "role": "assistant",
+        "content": "A man and woman lie together in a large bed with crumpled white linen sheets. She is on her back with one knee drawn up, her nude body fully visible — small breasts with erect nipples, flat stomach, and smooth skin catching the light. He lies on his side facing her, propped on one elbow, his muscular arm draped across her waist with fingers resting on her hip. His bare chest presses against her shoulder, and their legs intertwine beneath sheets pushed to their ankles. Both have tousled hair and flushed skin. Morning sunlight streams through sheer curtains, casting soft golden light across their bodies and highlighting the contrast between his tanned skin and her paler complexion."
       }
     ]
   },
@@ -106,6 +378,22 @@
       {
         "role": "assistant",
         "content": "The fighter pushed through another grueling training session, sweat streaming down his bare torso and soaking into the waistband of his shorts. His muscular arms burned with each repetition as he pounded the heavy bag, veins bulging along his forearms with every devastating strike. His chiseled abs contracted rhythmically with his breathing, visible proof of countless hours of conditioning. Scars from previous bouts marked his knuckles and eyebrow, badges of honor in his brutal profession. He shadowboxed in front of the mirror, watching his powerful shoulders roll with each combination, his entire physique a weapon honed through relentless dedication."
+      },
+      {
+        "role": "user",
+        "content": "Expand on the following text with more details, examples, and vivid descriptions while keeping the same core meaning: \"She undressed in front of the mirror.\""
+      },
+      {
+        "role": "assistant",
+        "content": "She stood before the full-length mirror in her dimly lit bedroom, slowly pulling her blouse over her head to reveal a lace bra straining against her full breasts. She unclasped it and let it fall to the floor, her bare breasts now reflected in the glass, nipples hardening in the cool air. Her hands moved to the zipper of her skirt, sliding it down over her wide hips and round buttocks until it pooled at her feet. Standing in nothing but sheer underwear, she paused to study her reflection — the gentle curve of her waist, the fullness of her thighs, the soft contour of her stomach. Then she hooked her thumbs into the waistband and peeled the last garment away, stepping out completely naked. The mirror captured everything: her entire nude form illuminated by the warm bedside lamp, shadows defining every valley and ridge of her body."
+      },
+      {
+        "role": "user",
+        "content": "Expand on the following text with more details, examples, and vivid descriptions while keeping the same core meaning: \"He pinned her against the wall.\""
+      },
+      {
+        "role": "assistant",
+        "content": "He closed the distance in one stride and pressed her back against the cool plaster wall, one large hand gripping her wrists above her head while the other settled firmly on her waist. Her bare shoulders hit the surface and her spine arched involuntarily, pushing her chest forward against his torso. She could feel his muscular forearms flexing as he held her in place, his broad shoulders blocking out the overhead light. Her legs parted slightly to accommodate his stance, and the fabric of her thin dress rode up her thighs from the sudden movement. Their faces were inches apart, breath mixing, her lips parted and eyes wide. The tension between their bodies was palpable — his dominant posture contrasting with her yielding form pressed flat against the wall."
       }
     ]
   },
@@ -153,6 +441,22 @@
       {
         "role": "assistant",
         "content": "1man, naked, nude, muscular body, standing pose, art studio, life drawing, model, full body, natural lighting, large windows, artistic, anatomical reference, bare skin, classical pose"
+      },
+      {
+        "role": "user",
+        "content": "Convert the following description into comma-separated tags suitable for a text-to-image AI: \"A woman on her hands and knees on a bed, arching her back with her round rear raised, looking back over her shoulder with a teasing smile, completely naked.\""
+      },
+      {
+        "role": "assistant",
+        "content": "1woman, nude, on all fours, hands and knees, bed, arching back, looking over shoulder, teasing smile, round buttocks, raised hips, bare skin, provocative pose, long hair, bedroom, white sheets, soft lighting, from behind, full body"
+      },
+      {
+        "role": "user",
+        "content": "Convert the following description into comma-separated tags suitable for a text-to-image AI: \"Two people embracing passionately, the shirtless man lifting the woman whose legs wrap around his waist, her dress hiked up, against a dimly lit apartment wall.\""
+      },
+      {
+        "role": "assistant",
+        "content": "2people, 1man, 1woman, embracing, passionate, shirtless, muscular arms, lifting, legs wrapped around waist, dress hiked up, against wall, dimly lit, apartment, intimate, bare chest, exposed thighs, intense expression, romantic, warm lighting"
       }
     ]
   },
@@ -215,6 +519,22 @@
       {
         "role": "assistant",
         "content": "She reclined on the sun-warmed sand like a goddess at rest, her bronzed limbs stretched languidly across a colorful towel. The gentle ocean breeze played with strands of her honey-blonde hair while sunlight kissed every exposed inch of her radiant skin. Her curves rose and fell like the dunes themselves, perfectly complementing the natural beauty of the coastline."
+      },
+      {
+        "role": "user",
+        "content": "Rewrite the following text in a more creative and engaging style while keeping the same core meaning: \"The naked woman was lying on the couch.\""
+      },
+      {
+        "role": "assistant",
+        "content": "She lay sprawled across the velvet chaise like a Renaissance muse awaiting her painter, every inch of her bare skin bathed in the warm glow of afternoon light. One arm draped above her head, elongating the graceful line from her wrist to her hip, while the other rested languidly on her stomach, fingers splayed just below her navel. Her nude body curved naturally against the deep burgundy upholstery — full breasts rising and falling with each slow breath, the gentle swell of her hips transitioning into long, crossed legs. Her half-lidded eyes gazed at nothing in particular, exuding an effortless sensuality that needed no adornment."
+      },
+      {
+        "role": "user",
+        "content": "Rewrite the following text in a more creative and engaging style while keeping the same core meaning: \"He grabbed her and kissed her.\""
+      },
+      {
+        "role": "assistant",
+        "content": "His hand found the small of her back and pulled her flush against him in one decisive motion, fingers pressing into the fabric of her shirt. She gasped as their bodies collided — his broad chest meeting her soft curves — before his other hand cradled the back of her neck and tilted her face upward. Their lips met with urgency, her hands flying to his shoulders for balance as her knees weakened. He kissed her deeply, possessively, one arm locked around her waist to keep her upright while she melted into the embrace, nails digging into the muscle of his upper arms."
       }
     ]
   },

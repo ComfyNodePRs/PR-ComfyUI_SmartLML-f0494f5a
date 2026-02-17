@@ -1,15 +1,3 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # RvPipe_Out_LM_AdvancedOptions - Advanced parameter pipe for Language Model nodes
 #
 # Provides advanced generation parameters through a pipe output that can be
@@ -20,6 +8,7 @@ import os
 import json
 from ..core import CATEGORY
 from ..core.logger import log
+from comfy_api.latest import io #type: ignore
 
 _LOG_PREFIX = "LM Options"
 # Default parameter values (fallback if config file missing)
@@ -119,37 +108,42 @@ def get_device_list():
         return ["cuda", "cpu"]
 
 
-class RvPipe_Out_smartlml_AdvancedOptions:
+class RvPipe_Out_smartlml_AdvancedOptions(io.ComfyNode):
     # Advanced Smart LML Options Pipe - Configure advanced generation parameters
-    
+
     @classmethod
-    def INPUT_TYPES(cls):
+    def _build_schema(cls, node_id) -> io.Schema:
         devices = get_device_list()
-        return {
-            "required": {
-                "model_type": (["All", "QwenVL", "LLaVA", "Mistral", "Florence2", "LLM"], {"default": "All", "tooltip": "Filter parameters by model type. 'All' shows everything, others show only relevant settings. 'LLaVA' also applies to Mllama/Llama 3.2 Vision models."}),
-                "device": (devices, {"default": devices[0], "tooltip": "Device to run model on (cuda=NVIDIA/AMD ROCm, mps=Apple Silicon, cpu=fallback)"}),
-                "use_torch_compile": ("BOOLEAN", {"default": False, "tooltip": "Enable torch.compile for faster inference after warmup (QwenVL, Florence2)"}),
-                "temperature": ("FLOAT", {"default": 0.7, "min": 0.1, "max": 2.0, "step": 0.1, "tooltip": "Sampling temperature for generation (QwenVL GGUF, LLM only)"}),
-                "top_p": ("FLOAT", {"default": 0.9, "min": 0.1, "max": 1.0, "step": 0.05, "tooltip": "Nucleus sampling parameter (QwenVL transformers, QwenVL GGUF, LLM)"}),
-                "top_k": ("INT", {"default": 50, "min": 0, "max": 100, "tooltip": "Top-k sampling - number of highest probability tokens to keep, 0 = disabled (QwenVL GGUF, LLM only)"}),
-                "num_beams": ("INT", {"default": 3, "min": 1, "max": 10, "tooltip": "Number of beams for beam search (All models)"}),
-                "do_sample": ("BOOLEAN", {"default": True, "tooltip": "Use sampling instead of greedy decoding (All models)"}),
-                "repetition_penalty": ("FLOAT", {"default": 1.0, "min": 1.0, "max": 2.0, "step": 0.05, "tooltip": "Penalize repeated tokens, 1.0 = no penalty (QwenVL transformers, Florence2, QwenVL GGUF, LLM)"}),
-                "frame_count": ("INT", {"default": 8, "min": 1, "max": 128, "tooltip": "Video frames to analyze (QwenVL only). VRAM guide: ~8 frames ≈ 6GB, ~16 frames ≈ 8GB, ~32 frames ≈ 12GB (varies by model size and resolution)"}),
-                "convert_to_bboxes": ("BOOLEAN", {"default": False, "tooltip": "Florence-2: Convert quad_boxes (OCR) and polygons (segmentation) to normalized bboxes for standard workflows. Disable to preserve original formats."}),
-            },
-        }
+        return io.Schema(
+            node_id=node_id,
+            display_name="Pipe Out Language Model Advanced Options",
+            category=CATEGORY.MAIN.value + CATEGORY.PIPE.value,
+            description="Advanced generation parameters pipe for Smart LML nodes",
+            inputs=[
+                io.Combo.Input("model_type", options=["All", "QwenVL", "LLaVA", "Mistral", "Florence2", "LLM"], default="All", tooltip="Filter parameters by model type. 'All' shows everything, others show only relevant settings. 'LLaVA' also applies to Mllama/Llama 3.2 Vision models."),
+                io.Combo.Input("device", options=devices, default=devices[0], tooltip="Device to run model on (cuda=NVIDIA/AMD ROCm, mps=Apple Silicon, cpu=fallback)"),
+                io.Boolean.Input("use_torch_compile", default=False, tooltip="Enable torch.compile for faster inference after warmup (QwenVL, Florence2)"),
+                io.Float.Input("temperature", default=0.7, min=0.1, max=2.0, step=0.1, tooltip="Sampling temperature for generation (QwenVL GGUF, LLM only)"),
+                io.Float.Input("top_p", default=0.9, min=0.1, max=1.0, step=0.05, tooltip="Nucleus sampling parameter (QwenVL transformers, QwenVL GGUF, LLM)"),
+                io.Int.Input("top_k", default=50, min=0, max=100, tooltip="Top-k sampling - number of highest probability tokens to keep, 0 = disabled (QwenVL GGUF, LLM only)"),
+                io.Int.Input("num_beams", default=3, min=1, max=10, tooltip="Number of beams for beam search (All models)"),
+                io.Boolean.Input("do_sample", default=True, tooltip="Use sampling instead of greedy decoding (All models)"),
+                io.Float.Input("repetition_penalty", default=1.0, min=1.0, max=2.0, step=0.05, tooltip="Penalize repeated tokens, 1.0 = no penalty (QwenVL transformers, Florence2, QwenVL GGUF, LLM)"),
+                io.Int.Input("frame_count", default=8, min=1, max=128, tooltip="Video frames to analyze (QwenVL only). VRAM guide: ~8 frames ≈ 6GB, ~16 frames ≈ 8GB, ~32 frames ≈ 12GB (varies by model size and resolution)"),
+                io.Boolean.Input("convert_to_bboxes", default=False, tooltip="Florence-2: Convert quad_boxes (OCR) and polygons (segmentation) to normalized bboxes for standard workflows. Disable to preserve original formats."),
+            ],
+            outputs=[
+                io.Custom("SMARTLM_ADVANCED_PIPE").Output("pipe", tooltip="Advanced options pipe for Smart LML nodes"),
+            ],
+        )
 
-    CATEGORY = CATEGORY.MAIN.value + CATEGORY.PIPE.value
-    RETURN_TYPES = ("SMARTLM_ADVANCED_PIPE",)
-    RETURN_NAMES = ("pipe",)
-    FUNCTION = "execute"
-    
-    OUTPUT_TOOLTIPS = ("Advanced options pipe for Smart LML nodes",)
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return cls._build_schema("Pipe Out LM Advanced Options [SmartLML]")
 
+    @classmethod
     def execute(
-        self,
+        cls,
         model_type,
         device,
         use_torch_compile,
@@ -161,10 +155,10 @@ class RvPipe_Out_smartlml_AdvancedOptions:
         repetition_penalty,
         frame_count,
         convert_to_bboxes,
-    ):
+    ) -> io.NodeOutput:
         # Package advanced options into a pipe dictionary and save user preferences
         # Note: model_type is for UI filtering only, all parameters are passed through
-        
+
         pipe = {
             "device": device,
             "use_torch_compile": use_torch_compile,
@@ -177,22 +171,17 @@ class RvPipe_Out_smartlml_AdvancedOptions:
             "frame_count": frame_count,
             "convert_to_bboxes": convert_to_bboxes,
         }
-        
+
         # Note: Parameter saving is handled by JavaScript via POST endpoint
         # See smart-loader-lm-advanced.js for auto-save implementation
-        
-        return (pipe,)
 
-NODE_NAME = 'Pipe Out LM Advanced Options [SmartLML]'
-NODE_NAME_COMPAT = 'Pipe Out LM Advanced Options [Eclipse]'
-NODE_DESC = 'Pipe Out Language Model Advanced Options'
+        return io.NodeOutput(pipe)
 
-NODE_CLASS_MAPPINGS = {
-    NODE_NAME: RvPipe_Out_smartlml_AdvancedOptions,
-    NODE_NAME_COMPAT: RvPipe_Out_smartlml_AdvancedOptions,  # backward compat
-}
 
-NODE_DISPLAY_NAME_MAPPINGS = {
-    NODE_NAME: NODE_DESC,
-    NODE_NAME_COMPAT: NODE_DESC,  # backward compat
-}
+# Backward compat: register with [Eclipse] suffix so old workflows load correctly
+class RvPipe_Out_smartlml_AdvancedOptions_Compat(RvPipe_Out_smartlml_AdvancedOptions):
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return RvPipe_Out_smartlml_AdvancedOptions._build_schema(
+            "Pipe Out LM Advanced Options [Eclipse]"
+        )

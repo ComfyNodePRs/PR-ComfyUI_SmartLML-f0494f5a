@@ -1,15 +1,3 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # Ollama/Docker integration for SmartLML.
 #
 # Ollama is a lightweight LLM server that excels at:
@@ -367,7 +355,19 @@ def start_ollama_container(
         else:
             log.warning(_LOG_PREFIX, f"Failed to restart container: {output}")
             # Remove and recreate
-            _run_docker_cmd(["rm", "-f", OLLAMA_CONTAINER_NAME])
+            rm_success, rm_output = _run_docker_cmd(["rm", "-f", OLLAMA_CONTAINER_NAME])
+            if not rm_success:
+                log.warning(_LOG_PREFIX, f"Failed to remove container: {rm_output}")
+                # Wait briefly and retry removal (Docker may need time to release)
+                import time
+                time.sleep(2)
+                rm_success, rm_output = _run_docker_cmd(["rm", "-f", OLLAMA_CONTAINER_NAME])
+                if not rm_success and is_ollama_container_exists():
+                    log.error(_LOG_PREFIX,
+                        f"Cannot remove stale container '{OLLAMA_CONTAINER_NAME}'.\n"
+                        f"Please run manually: docker rm -f {OLLAMA_CONTAINER_NAME}\n"
+                        f"If that fails, try: docker system prune or restart Docker daemon")
+                    return False
     
     log.msg(_LOG_PREFIX, "Starting new Ollama container...")
     
@@ -1654,6 +1654,7 @@ def generate_ollama(
     llm_mode: str = None,
     instruction_template: str = "",
     repetition_penalty: float = 1.0,
+    vision_task: str = None,
 ):
     # High-level generation function for SmartLoader v2 integration.
     #
@@ -1745,6 +1746,14 @@ def generate_ollama(
         # Add system message if we have one
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
+        
+        # Inject text-only few-shot examples to guide output style (no prefixes, uncensored)
+        if vision_task:
+            from .smartlm_templates import get_vision_few_shot_messages
+            few_shot = get_vision_few_shot_messages(vision_task)
+            if few_shot:
+                messages.extend(few_shot)
+        
         # Add user message (can be empty - system prompt already has instruction)
         messages.append({"role": "user", "content": user_message})
     else:

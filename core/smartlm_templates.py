@@ -1,15 +1,3 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # SmartLM Templates - Template Loading, Saving, and Configuration
 #
 # Handles all template-related operations:
@@ -1291,6 +1279,36 @@ def get_preset_prompts() -> List[str]:
 def get_llm_few_shot_examples() -> Dict[str, Any]:
     # Get loaded LLM few-shot examples
     return LLM_FEW_SHOT_EXAMPLES
+
+
+def get_vision_few_shot_messages(task_name: str) -> list:
+    # Get text-only few-shot example messages for a vision task.
+    #
+    # These are user/assistant text pairs that teach the model the desired
+    # output style (no "illustration" prefixes, uncensored descriptions, etc.)
+    # without requiring example images. Injected before the actual image message.
+    #
+    # Args:
+    #     task_name: Display name like "Detailed Description" or key like "detailed_description"
+    #
+    # Returns:
+    #     List of message dicts (user/assistant pairs), empty if no examples found
+    if not task_name:
+        return []
+
+    # Normalize to key format: "Detailed Description" -> "detailed_description"
+    task_key = task_name.lower().replace(" ", "_").replace("&", "&")
+
+    config = LLM_FEW_SHOT_EXAMPLES.get(task_key)
+    if not config:
+        return []
+
+    examples = config.get("examples", [])
+    if not examples:
+        return []
+
+    log.debug(_LOG_PREFIX, f"Found {len(examples)} vision few-shot examples for '{task_key}'")
+    return list(examples)
 
 
 def reload_prompt_configs() -> Dict[str, Any]:

@@ -1,15 +1,3 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # SmartLML Server Endpoints
 #
 # Centralized REST API endpoints for SmartLML functionality:
@@ -377,6 +365,112 @@ class SmartLMLTemplateEndpoints:
             except Exception as e:
                 log.error("", f"Error updating template {filename}: {e}")
                 return web.Response(status=500, text=str(e))
+
+        # ==================== MODEL EXISTENCE CHECK ====================
+
+        @PromptServer.instance.routes.post("/smartlml/smartlm_v2/check_model_exists")
+        async def check_model_exists_v2(request):
+            # Check if a model exists locally (no download).
+            # Used by JS to prompt user before auto-downloading.
+            #
+            # Body: { template_name, model_source, repo_id, model_name }
+            # Returns: { exists: bool, needs_download: bool, model_info: str }
+            try:
+                data = await request.json()
+                template_name = data.get("template_name", "")
+                model_source = data.get("model_source", "Local")
+                repo_id = data.get("repo_id", "").strip()
+                model_name = data.get("model_name", "")
+
+                # Local source - model is already on disk (selected from dropdown)
+                if model_source == "Local":
+                    return web.json_response({
+                        "exists": bool(model_name and model_name != "None"),
+                        "needs_download": False,
+                        "model_info": model_name or ""
+                    })
+
+                # HuggingFace source - check if model exists locally
+                from .smartlm_files import get_llm_models_path, search_model_file
+                from .smartlm_templates import load_template
+                from pathlib import Path
+
+                models_base = get_llm_models_path()
+
+                # If a template is selected, check its local_path
+                if template_name and template_name != "None":
+                    template_info = load_template(template_name)
+                    if template_info:
+                        local_path = template_info.get("local_path", "")
+                        template_repo_id = template_info.get("repo_id", "")
+                        # Use template repo_id if widget repo_id is empty
+                        if not repo_id and template_repo_id:
+                            repo_id = template_repo_id
+
+                        # Check if local_path exists
+                        if local_path and local_path.strip():
+                            target = models_base / local_path
+                            # Also check models_dir for florence2/ etc.
+                            if not target.exists():
+                                models_dir = Path(folder_paths.models_dir)
+                                alt_target = models_dir / local_path
+                                if alt_target.exists():
+                                    target = alt_target
+                            if target.exists():
+                                return web.json_response({
+                                    "exists": True,
+                                    "needs_download": False,
+                                    "model_info": repo_id or local_path
+                                })
+
+                # No local_path or not found - check if repo_id resolves to existing folder
+                if repo_id:
+                    # Extract model name from repo_id
+                    if repo_id.startswith("http://") or repo_id.startswith("https://"):
+                        name = repo_id.split("/")[-1]
+                    else:
+                        name = repo_id.split("/")[-1] if "/" in repo_id else repo_id
+
+                    target = models_base / name
+                    if target.exists():
+                        return web.json_response({
+                            "exists": True,
+                            "needs_download": False,
+                            "model_info": repo_id
+                        })
+
+                    # For GGUF files, search more broadly
+                    if name.lower().endswith(".gguf"):
+                        found = search_model_file(name, models_base)
+                        if found:
+                            return web.json_response({
+                                "exists": True,
+                                "needs_download": False,
+                                "model_info": repo_id
+                            })
+
+                    # Model not found locally - needs download
+                    return web.json_response({
+                        "exists": False,
+                        "needs_download": True,
+                        "model_info": repo_id
+                    })
+
+                # No repo_id and no local_path - nothing to download
+                return web.json_response({
+                    "exists": False,
+                    "needs_download": False,
+                    "model_info": ""
+                })
+
+            except Exception as e:
+                log.error("", f"Error checking model existence: {e}")
+                return web.json_response({
+                    "exists": False,
+                    "needs_download": False,
+                    "model_info": "",
+                    "error": str(e)
+                })
 
         # ==================== ADVANCED DEFAULTS ====================
 

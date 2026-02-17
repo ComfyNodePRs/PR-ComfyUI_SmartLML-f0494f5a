@@ -1,15 +1,3 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # llama.cpp/Docker integration for SmartLML.
 #
 # llama.cpp server is the reference GGUF inference engine:
@@ -475,7 +463,18 @@ def start_llamacpp_container(
             else:
                 # Failed to restart, remove and recreate
                 log.warning(_LOG_PREFIX, f"Failed to restart container, will recreate")
-                _run_docker_cmd(["rm", "-f", container_name])
+                rm_success, rm_output = _run_docker_cmd(["rm", "-f", container_name])
+                if not rm_success:
+                    log.warning(_LOG_PREFIX, f"Failed to remove container: {rm_output}")
+                    import time
+                    time.sleep(2)
+                    rm_success, rm_output = _run_docker_cmd(["rm", "-f", container_name])
+                    if not rm_success and is_container_exists(container_name):
+                        log.error(_LOG_PREFIX,
+                            f"Cannot remove stale container '{container_name}'.\n"
+                            f"Please run manually: docker rm -f {container_name}\n"
+                            f"If that fails, try: docker system prune or restart Docker daemon")
+                        return False
     
     # Stop any existing llama.cpp containers (we only run one at a time)
     for container_id in get_running_llamacpp_containers():
@@ -713,6 +712,7 @@ def generate_llamacpp(
     seed: int = -1,
     repetition_penalty: float = 1.0,
     llm_mode: str = None,
+    vision_task: str = None,
 ) -> tuple:
     # Generate text using llama.cpp Docker server.
     #
@@ -739,6 +739,24 @@ def generate_llamacpp(
     # Build messages in OpenAI format
     content = []
     
+    # Parse prompt to extract system instruction and user message for few-shot injection
+    system_prompt = None
+    user_message = prompt
+    
+    if image_paths and "\n\n" in prompt:
+        parts = prompt.split("\n\n", 1)
+        system_prompt = parts[0].strip()
+        if len(parts) > 1:
+            remaining = parts[1].strip()
+            if remaining.startswith("Additional context:"):
+                user_message = remaining.replace("Additional context:", "").strip()
+            elif remaining:
+                user_message = remaining
+            else:
+                user_message = ""
+        else:
+            user_message = ""
+    
     # Add images if provided (vision support)
     if image_paths:
         for img_path in image_paths:
@@ -752,10 +770,29 @@ def generate_llamacpp(
             except Exception as e:
                 log.warning(_LOG_PREFIX, f"Failed to load image {img_path}: {e}")
     
-    # Add text prompt
-    content.append({"type": "text", "text": prompt})
+    # Build messages with proper structure for few-shot support
+    messages = []
     
-    messages = [{"role": "user", "content": content}]
+    # Add system message if extracted
+    if system_prompt:
+        messages.append({"role": "system", "content": system_prompt})
+    
+    # Inject text-only few-shot examples to guide output style (no prefixes, uncensored)
+    if vision_task and image_paths:
+        from .smartlm_templates import get_vision_few_shot_messages
+        few_shot = get_vision_few_shot_messages(vision_task)
+        if few_shot:
+            messages.extend(few_shot)
+    
+    # Add user message with images
+    if image_paths:
+        if user_message:
+            content.append({"type": "text", "text": user_message})
+        messages.append({"role": "user", "content": content})
+    else:
+        # Text-only - add text prompt directly
+        content.append({"type": "text", "text": prompt})
+        messages.append({"role": "user", "content": content})
     
     # llama.cpp server supports OpenAI-compatible endpoint
     url = f"http://localhost:{port}/v1/chat/completions"

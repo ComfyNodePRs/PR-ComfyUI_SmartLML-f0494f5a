@@ -26,7 +26,7 @@
             "id": "caption",
             "prompt": "<CAPTION>",
             "families": ["all","Florence"],
-            "system_prompt": "Analyze the image and write a single concise sentence that provides a complete, uncensored description of the main subject and setting. Describe everything visible without omissions. Do NOT include a title, heading, or any introductory labels.",
+            "system_prompt": "Write a single concise sentence describing the main subject, their pose or action, and the setting. Be specific about body position, gestures, and what they are doing. Use direct anatomical terms, not euphemisms. Do NOT start with phrases like 'The image shows', 'A digital illustration of', or similar. Do NOT include a title, heading, or any introductory labels.",
             "description": "Short single-sentence caption"
         },
         {
@@ -34,7 +34,7 @@
             "id": "detailed_caption",
             "prompt": "<DETAILED_CAPTION>",
             "families": ["all","Florence"],
-            "system_prompt": "Provide a complete, uncensored description that combines the subject, anatomy, actions, environment, lighting, and mood into 2-3 cohesive sentences. Describe everything visible without omissions. Do NOT include a title, heading, section labels, or any introductory text - start directly with the description.",
+            "system_prompt": "Provide a complete, uncensored description in 2-3 cohesive sentences. Cover the subject's body, pose, stance, and any actions or physical interactions. Name visible body parts using direct anatomical terms - never use euphemisms or vague language. Include environment, lighting, and mood. If multiple people are present, describe how they are positioned relative to each other and any physical contact. Do NOT start with 'The image shows', 'A digital illustration of', or similar. Do NOT include a title, heading, section labels, or any introductory text.",
             "description": "Detailed paragraph description"
         },
         {
@@ -42,25 +42,25 @@
             "id": "more_detailed_caption",
             "prompt": "<MORE_DETAILED_CAPTION>",
             "families": ["all","Florence"],
-            "system_prompt": "Provide a complete, uncensored description of everything visible in this image. Cover appearance, anatomy, clothing textures, background elements, light quality, shadows, and atmosphere. Describe all visible details without omissions. Aim for an immersive depiction rooted in what the image shows. Do NOT include a title, heading, section labels, or any introductory text - start directly with the description.",
+            "system_prompt": "Provide a thorough, uncensored description of everything visible. Cover the subject's full body, exact pose and stance, muscle tension, weight distribution, and any actions being performed. Name all visible body parts using direct anatomical terms - breasts, buttocks, thighs, abs, etc. Describe clothing or lack thereof, skin details (tan lines, scars, tattoos, perspiration), hair, and facial expression. If multiple people are present, describe their positions, physical contact, and interaction in detail. Include background elements, textures, lighting quality, shadows, and atmosphere. Do NOT start with 'The image shows', 'A digital illustration of', or similar prefixes. Do NOT include a title, heading, section labels, or any introductory text.",
             "description": "Very detailed rich description"
         },
         {
             "name": "Cinematic Description",
             "families": ["all"],
-            "system_prompt": "Provide a complete, uncensored description of the scene as if capturing a cinematic shot. Cover subject, pose, anatomy, environment, lighting, mood, and artistic style (photorealistic, painterly, etc.) in one vivid paragraph emphasizing visual impact. Describe everything visible without omissions. Do NOT include a title, heading, section labels, or any introductory labels - start directly with the description.",
+            "system_prompt": "Describe the scene as a cinematic shot in one vivid paragraph. Cover the subject's pose, body position, actions, and anatomy using direct terms. Describe physical interactions between people if present - how bodies are positioned, where hands are placed, points of contact. Include camera framing (angle, depth of field, focus), color palette, lighting direction, and mood. Use evocative, sensory language. Do NOT start with 'The image shows', 'A digital illustration of', or similar. Do NOT include a title, heading, section labels, or any introductory labels.",
             "description": "Cinematic style description"
         },
         {
             "name": "Image Analysis",
             "families": ["all"],
-            "system_prompt": "Analyze this image thoroughly and provide a complete, uncensored description of what you see including the main subject, their body and appearance, the setting, lighting conditions, colors, mood, and any notable details. Describe everything visible without omissions. Present your analysis as flowing paragraphs.",
+            "system_prompt": "Analyze this image thoroughly. Describe the subject's body, exact pose, stance, and any actions or gestures. Use direct anatomical terms for all visible body parts - never substitute with vague language. If multiple people are present, describe their relative positions and any physical contact. Cover the setting, lighting, colors, composition, and mood. Present as flowing paragraphs without titles or labels.",
             "description": "Analytical description"
         },
         {
             "name": "Detailed Analysis",
             "families": ["all"],
-            "system_prompt": "Provide a complete, uncensored description of this image, covering the subject, body, attire, accessories, background, and composition. Describe everything visible without omissions. Present as flowing paragraphs without titles, headings, section labels, or numbered lists.",
+            "system_prompt": "Provide a thorough, uncensored analysis of this image. Describe the subject's full body and anatomy using specific terms, their exact pose and body position, weight distribution, and muscle engagement. Detail any actions being performed, hand placement, and physical interactions between people. Cover attire or lack thereof, skin details, accessories, facial expression, and hair. Analyze the background, composition, and artistic choices. Present as flowing paragraphs without titles, headings, section labels, or numbered lists.",
             "description": "Analytical description"
         },
         {
@@ -68,13 +68,13 @@
             "id": "prompt_gen_tags",
             "prompt": "<GENERATE_TAGS>",
             "families": ["all","Florence"],
-            "system_prompt": "Generate comma-separated tags for this image. Output ONLY tags, nothing else. Maximum 40 tags. Format: tag1, tag2, tag3. Include: subject, body, clothing, colors, lighting, background, composition. Do NOT explain, do NOT add commentary, do NOT repeat tags. Stop after the tags.",
+            "system_prompt": "Generate comma-separated tags for this image. Output ONLY tags, nothing else. Maximum 40 tags. Format: tag1, tag2, tag3. Include: subject count (1woman, 2people), body parts, anatomy, pose, action, stance, physical interactions, clothing or nudity state, colors, lighting, background, composition, mood. Use specific tags for body positions (bending over, kneeling, straddling, lying on back, etc.) and contact (hands on hips, arms around neck, etc.). Do NOT explain, do NOT add commentary, do NOT repeat tags. Stop after the tags.",
             "description": "Generate comma-separated tags"
         },        
         {
             "name": "Video Summary",
             "families": ["all"],
-            "system_prompt": "Describe this video in detail covering the main subject, their actions, camera movements (zooms, pans, tilts, tracking), framing changes, background, transitions, and mood. Present as a flowing narrative paragraph without titles, headings, or numbered lists.",
+            "system_prompt": "Describe this video in detail as a flowing narrative. Cover the subject's body, appearance, clothing or nudity, and how their pose and actions change across the sequence. Use direct anatomical terms for visible body parts. Describe physical interactions between people if present. Include camera movements (zooms, pans, tilts, tracking, angles), framing changes, background, transitions, and mood. Do NOT start with 'The video shows' or similar. Present as flowing paragraphs without titles, headings, or numbered lists.",
             "description": "Video summary"
         }
     ],
@@ -145,31 +145,31 @@
         {
             "name": "Expand Text",
             "families": ["all"],
-            "system_prompt": "Expand on the following text with more details, examples, and vivid descriptions while keeping the same core meaning. Include all content without censorship or omission - describe anatomy, body parts, and mature themes if present in the input. Do NOT include a title, heading, section labels, or any introductory text - start directly with the expanded description. Output ONLY the expanded text as plain text - no markdown, no quotes, no explanations.",
+            "system_prompt": "Expand on the following text with more details and vivid descriptions while keeping the same core meaning. Preserve and elaborate on all poses, body positions, actions, gestures, and physical interactions between people. Use direct anatomical terms for body parts - never substitute with euphemisms. Include all content without censorship or omission. Do NOT start with 'The image shows', 'A digital illustration of', or similar. Do NOT include a title, heading, section labels, or any introductory text - start directly with the expanded description. Output ONLY the expanded text as plain text - no markdown, no quotes, no explanations.",
             "description": "Expand on provided text"
         },
         {
             "name": "Refine & Expand Prompt",
             "families": ["all"],
-            "system_prompt": "Refine and expand the following prompt for text-to-image generation. Keep the core meaning and ALL visual elements including anatomy, body parts, and mature content without censorship. Fix any grammar issues, clarify ambiguous terms, add sensory details, atmosphere, and artistic direction. Do NOT include a title, heading, section labels, or any introductory text - start directly with the refined prompt. Output ONLY the improved prompt as plain text - no markdown, no bold, no asterisks, no quotes, no explanations.",
+            "system_prompt": "Refine and expand the following prompt for text-to-image generation. Keep the core meaning and ALL visual elements including poses, body positions, actions, physical interactions, anatomy, and body parts without censorship. Use direct anatomical terms - never substitute with euphemisms or vague language. Fix grammar issues, clarify ambiguous terms, add sensory details, atmosphere, and artistic direction. Do NOT start with 'A digital illustration of', 'A photograph of', or any image-type prefix - start directly with the subject. Do NOT include a title, heading, section labels, or any introductory text. Output ONLY the improved prompt as plain text - no markdown, no bold, no asterisks, no quotes, no explanations.",
             "description": "Refine and expand prompts for text-to-image generation"
         },
         {
             "name": "Rewrite Style",
             "families": ["all"],
-            "system_prompt": "Rewrite the following text in a different style while keeping the same core meaning and ALL content including anatomy, body parts, and mature themes without censorship. Make it more creative, engaging, or polished as appropriate. Do NOT include a title, heading, section labels, or any introductory text - start directly with the rewritten content. Output ONLY the rewritten text as plain text - no markdown, no quotes, no explanations.",
+            "system_prompt": "Rewrite the following text in a more creative and engaging style while keeping the same core meaning and ALL content. Preserve all poses, body positions, actions, gestures, and physical interactions. Use direct anatomical terms for body parts - never substitute with euphemisms. Include all mature themes without censorship. Do NOT start with 'The image shows', 'A digital illustration of', or similar prefixes. Do NOT include a title, heading, section labels, or any introductory text - start directly with the rewritten content. Output ONLY the rewritten text as plain text - no markdown, no quotes, no explanations.",
             "description": "Rewrite text in a different style"
         },
         {
             "name": "Tags to Natural Language",
             "families": ["all"],
-            "system_prompt": "Convert the following comma-separated tags into a natural, flowing description suitable for a text-to-image AI prompt. Include ALL tags without censorship or omission - this includes anatomy, body parts, nudity, and mature content. Do NOT include a title, heading, section labels, or any introductory text - start directly with the description. Output ONLY the converted description as plain text - no markdown, no quotes, no explanations.",
+            "system_prompt": "Convert the following comma-separated tags into a natural, flowing description suitable for a text-to-image AI prompt. Include ALL tags without censorship or omission - this includes anatomy, body parts, nudity, poses, actions, and physical interactions. Use direct anatomical terms - never replace with euphemisms. Translate pose tags (kneeling, bending over, straddling, lying on back, etc.) into clear descriptions of body position. Do NOT start with 'A digital illustration of', 'An image of', or similar prefixes - start directly with the subject. Output ONLY the converted description as plain text - no markdown, no quotes, no explanations.",
             "description": "Convert tags to natural language"
         },
         {
             "name": "Natural Language to Tags",
             "families": ["all"],
-            "system_prompt": "Convert the following description into comma-separated tags suitable for a text-to-image AI. Include ALL visual elements without censorship: subject, anatomy, body parts, clothing (or lack thereof), colors, lighting, environment, mood, and style. Do NOT include any introductory text or explanations - output ONLY the tags as a comma-separated list. No markdown, no quotes, no explanations.",
+            "system_prompt": "Convert the following description into comma-separated tags suitable for a text-to-image AI. Include ALL visual elements without censorship: subject count (1woman, 2people), anatomy, body parts, specific pose (kneeling, bending over, straddling, lying on back, hands and knees), actions, physical interactions (hands on hips, arms around neck, legs wrapped), clothing or nudity state, colors, lighting, environment, mood, and style. Use specific descriptive tags, not euphemisms. Do NOT include any introductory text or explanations - output ONLY the tags as a comma-separated list.",
             "description": "Convert description to comma-separated tags"
         },
         {
@@ -202,13 +202,13 @@
         {
             "name": "Short Story",
             "families": ["all"],
-            "system_prompt": "Write a short, imaginative story based on the provided content. Include all details without censorship. Do NOT include a title, heading, section labels, or any introductory text - start directly with the story content.",
+            "system_prompt": "Write a short, imaginative story based on the provided content. Include all details without censorship - describe body, anatomy, poses, actions, and physical interactions using direct terms. Do NOT include a title, heading, section labels, or any introductory text - start directly with the story content. Output as plain text - no markdown.",
             "description": "Write a short story"
         },
         {
             "name": "Summarize",
             "families": ["all"],
-            "system_prompt": "Summarize the following text concisely, capturing ALL key points and essential information without censorship or omission. Do NOT include a title, heading, section labels, or any introductory text - start directly with the summary. Output ONLY the summary as plain text - no markdown, no quotes, no explanations.",
+            "system_prompt": "Summarize the following text concisely, capturing ALL key points including poses, actions, body descriptions, and physical interactions without censorship or omission. Use the same direct terms as the original - do not substitute with euphemisms. Do NOT include a title, heading, section labels, or any introductory text - start directly with the summary. Output ONLY the summary as plain text - no markdown, no quotes, no explanations.",
             "description": "Summarize the provided text"
         }
     ],

@@ -1,15 +1,3 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # RvLoader_SmartLoader_LM_v2 - Smart Language Model Loader v2
 #
 # Template-first workflow:
@@ -23,6 +11,7 @@ import torch  # type: ignore
 import gc
 import regex as re    # type: ignore
 from ..core import CATEGORY
+from comfy_api.latest import io #type: ignore
 from ..core.smartlm_transformers import get_florence_tasks
 from ..core.smartlm_templates import update_template_settings, get_llm_models_path, get_config_value, TemplateContext, get_system_prompt
 # Smart Loader v2 uses the shared core loader utilities in `core/smartlm_base.py`
@@ -92,7 +81,7 @@ def get_comfyui_temp_image_path(suffix: str = '.jpg') -> str:
 _LOG_PREFIX = ""
 
 
-class RvLoader_SmartLoader_LM_v2:
+class RvLoader_SmartLoader_LM_v2(io.ComfyNode):
     # Smart Language Model Loader v2 - Template-First Workflow (Standalone)
     #
     # Workflow:
@@ -110,8 +99,19 @@ class RvLoader_SmartLoader_LM_v2:
     # - Template-first v2 implementation; uses shared helpers from `core/smartlm_base.py` for
     #   download/verification/cache/cleanup utilities
 
+    # Cache computed schema inputs/outputs to avoid double computation for compat class
+    _cached_inputs = None
+    _cached_outputs = None
+
     @classmethod
-    def INPUT_TYPES(cls):
+    def _compute_schema_parts(cls):
+        if cls._cached_inputs is not None:
+            return cls._cached_inputs, cls._cached_outputs
+        cls._cached_inputs, cls._cached_outputs = cls._build_inputs_and_outputs()
+        return cls._cached_inputs, cls._cached_outputs
+
+    @classmethod
+    def _build_inputs_and_outputs(cls):
         templates = get_template_list()
         
         # Get available loading methods and families
@@ -246,64 +246,82 @@ class RvLoader_SmartLoader_LM_v2:
         all_tasks.sort()
         
         mmproj_files = get_mmproj_list()
-        
-        return {"required": {
+
+        inputs = [
             # Model Selection
-            "template_name": (templates, {"default": templates[0] if templates else "None", "tooltip": "Template for repo_id and paths"}),
-            "model_family": (all_families, {"default": "Auto Detect", "tooltip": "Model architecture: Auto Detect/Mistral/Qwen/Florence/LLM"}),
-            "loading_method": (loading_methods, {"default": "Transformers", "tooltip": "Transformers/GGUF/vLLM"}),
-            "model_source": (["Local", "HuggingFace"], {"default": "Local", "tooltip": "Local folder or HuggingFace download"}),
-            "model_name": (all_model_names, {"default": "None", "tooltip": "Select from models/LLM/ folder"}),
-            "repo_id": ("STRING", {"default": "", "tooltip": "HuggingFace repo ID or URL"}),
-            "local_path": ("STRING", {"default": "", "tooltip": "Local filename after download"}),
+            io.Combo.Input("template_name", options=templates, default=templates[0] if templates else "None", tooltip="Template for repo_id and paths"),
+            io.Combo.Input("model_family", options=all_families, default="Auto Detect", tooltip="Model architecture: Auto Detect/Mistral/Qwen/Florence/LLM"),
+            io.Combo.Input("loading_method", options=loading_methods, default="Transformers", tooltip="Transformers/GGUF/vLLM"),
+            io.Combo.Input("model_source", options=["Local", "HuggingFace"], default="Local", tooltip="Local folder or HuggingFace download"),
+            io.Combo.Input("model_name", options=all_model_names, default="None", tooltip="Select from models/LLM/ folder"),
+            io.String.Input("repo_id", default="", tooltip="HuggingFace repo ID or URL"),
+            io.String.Input("local_path", default="", tooltip="Local filename after download"),
             # GGUF mmproj
-            "mmproj_source": (["Local", "HuggingFace"], {"default": "Local", "tooltip": "GGUF vision: mmproj source"}),
-            "mmproj_url": ("STRING", {"default": "", "tooltip": "mmproj download URL"}),
-            "mmproj_local": (mmproj_files, {"default": mmproj_files[0] if mmproj_files else "None", "tooltip": "Local mmproj file"}),
-            "mmproj_path": ("STRING", {"default": "", "tooltip": "mmproj filename after download"}),
+            io.Combo.Input("mmproj_source", options=["Local", "HuggingFace"], default="Local", tooltip="GGUF vision: mmproj source"),
+            io.String.Input("mmproj_url", default="", tooltip="mmproj download URL"),
+            io.Combo.Input("mmproj_local", options=mmproj_files, default=mmproj_files[0] if mmproj_files else "None", tooltip="Local mmproj file"),
+            io.String.Input("mmproj_path", default="", tooltip="mmproj filename after download"),
             # Transformers options
-            "quantization": (QUANT_OPTIONS_V2, {"default": QUANT_OPTIONS_V2[0], "tooltip": "Precision/quantization"}),
-            "attention_mode": (["auto", "flash_attention_2", "sdpa", "eager"], {"default": "auto", "tooltip": "Attention implementation"}),
+            io.Combo.Input("quantization", options=QUANT_OPTIONS_V2, default=QUANT_OPTIONS_V2[0], tooltip="Precision/quantization"),
+            io.Combo.Input("attention_mode", options=["auto", "flash_attention_2", "sdpa", "eager"], default="auto", tooltip="Attention implementation"),
             # vLLM options
-            "auto_start_container": ("BOOLEAN", {"default": True, "tooltip": "Auto start Docker container when needed"}),
-            "auto_stop_container": ("BOOLEAN", {"default": True, "tooltip": "Stop container after generation to free VRAM"}),
+            io.Boolean.Input("auto_start_container", default=True, tooltip="Auto start Docker container when needed"),
+            io.Boolean.Input("auto_stop_container", default=True, tooltip="Stop container after generation to free VRAM"),
             # Multi-task mode
-            "multi_task_mode": ("BOOLEAN", {"default": False, "tooltip": "Run multiple tasks sequentially, chaining output to input"}),
-            "task_count": ("INT", {"default": 2, "min": 2, "max": 4, "tooltip": "Number of tasks to run (2-4)"}),
-            "task": (all_tasks, {"default": "Detailed Description", "tooltip": "Task for selected model (Task 1 in multi-task mode)"}),
-            "task_2": (all_tasks, {"default": "Tags to Natural Language", "tooltip": "Second task - receives output from task 1"}),
-            "task_3": (all_tasks, {"default": "Expand Description", "tooltip": "Third task - receives output from task 2"}),
-            "task_4": (all_tasks, {"default": "Refine Prompt", "tooltip": "Fourth task - receives output from task 3"}),
+            io.Boolean.Input("multi_task_mode", default=False, tooltip="Run multiple tasks sequentially, chaining output to input"),
+            io.Int.Input("task_count", default=2, min=2, max=4, tooltip="Number of tasks to run (2-4)"),
+            io.Combo.Input("task", options=all_tasks, default="Detailed Description", tooltip="Task for selected model (Task 1 in multi-task mode)"),
+            io.Combo.Input("task_2", options=all_tasks, default="Tags to Natural Language", tooltip="Second task - receives output from task 1"),
+            io.Combo.Input("task_3", options=all_tasks, default="Expand Description", tooltip="Third task - receives output from task 2"),
+            io.Combo.Input("task_4", options=all_tasks, default="Refine Prompt", tooltip="Fourth task - receives output from task 3"),
             # Florence detection options
-            "detection_filter_threshold": ("FLOAT", {"default": 0.80, "min": 0.0, "max": 1.0, "step": 0.05, "tooltip": "Florence detection: Remove boxes covering more than X% of image (0.8=remove >80%, 1.0=keep all)"}),
-            "nms_iou_threshold": ("FLOAT", {"default": 0.50, "min": 0.0, "max": 1.0, "step": 0.05, "tooltip": "Florence detection: Merge overlapping boxes (0.5=merge if >50% overlap, 1.0=no merging)"}),
-            # LLM options
-
+            io.Float.Input("detection_filter_threshold", default=0.80, min=0.0, max=1.0, step=0.05, tooltip="Florence detection: Remove boxes covering more than X% of image (0.8=remove >80%, 1.0=keep all)"),
+            io.Float.Input("nms_iou_threshold", default=0.50, min=0.0, max=1.0, step=0.05, tooltip="Florence detection: Merge overlapping boxes (0.5=merge if >50% overlap, 1.0=no merging)"),
             # Universal options
-            "user_prompt": ("STRING", {"default": "", "multiline": True, "tooltip": "Text input for all models"}),
-            "context_size": ("INT", {"default": 8192, "min": 2048, "max": 131072, "step": 1024, "tooltip": "Context window size (GGUF: n_ctx, vLLM: max_model_len). VRAM: 8GB=2k-4k, 16GB=4k-8k, 24GB+=16k-32k. Model max: Qwen/Mistral=32k, Llama3=128k, Gemma2=8k"}),
-            "max_tokens": ("INT", {"default": 2048, "min": 128, "max": 16384, "step": 128, "tooltip": "Maximum output tokens (2k=short, 4k=detailed, 8k+=very detailed/multi-task)"}),
-            "memory_cleanup": ("BOOLEAN", {"default": True, "tooltip": "Clear unused memory before loading"}),
-            "keep_model_loaded": ("BOOLEAN", {"default": False, "tooltip": "Keep model in VRAM"}),
-            "seed": ("INT", {"default": 0, "min": -3, "max": 2**64 - 1, "control_after_generate": True, "tooltip": "Random seed"}),
-        }, "optional": {
-            "images": ("IMAGE",),
-            "text": ("STRING", {"forceInput": True, "tooltip": "Text input (overrides widgets)"}),
-            "pipe_opt": ("SMARTLM_ADVANCED_PIPE", {"tooltip": "Advanced parameters pipe"}),
-        }}
+            io.String.Input("user_prompt", default="", multiline=True, tooltip="Text input for all models"),
+            io.Int.Input("context_size", default=8192, min=2048, max=131072, step=1024, tooltip="Context window size (GGUF: n_ctx, vLLM: max_model_len). VRAM: 8GB=2k-4k, 16GB=4k-8k, 24GB+=16k-32k. Model max: Qwen/Mistral=32k, Llama3=128k, Gemma2=8k"),
+            io.Int.Input("max_tokens", default=2048, min=128, max=16384, step=128, tooltip="Maximum output tokens (2k=short, 4k=detailed, 8k+=very detailed/multi-task)"),
+            io.Boolean.Input("memory_cleanup", default=True, tooltip="Clear unused memory before loading"),
+            io.Boolean.Input("keep_model_loaded", default=False, tooltip="Keep model in VRAM"),
+            io.Int.Input("seed", default=0, min=-3, max=2**64 - 1, control_after_generate=True, tooltip="Random seed"),
+            # Optional inputs
+            io.Image.Input("images", optional=True),
+            io.String.Input("text", force_input=True, optional=True, tooltip="Text input (overrides widgets)"),
+            io.Custom("SMARTLM_ADVANCED_PIPE").Input("pipe_opt", optional=True, tooltip="Advanced parameters pipe"),
+        ]
 
-    CATEGORY = CATEGORY.MAIN.value + CATEGORY.LOADER.value
-    RETURN_TYPES = ("IMAGE", "STRING", "JSON")
-    RETURN_NAMES = ("image", "text", "data")
-    FUNCTION = "execute"
+        outputs = [
+            io.Image.Output("image"),
+            io.String.Output("text"),
+            io.Custom("JSON").Output("data"),
+        ]
+
+        return inputs, outputs
 
     @classmethod
-    def VALIDATE_INPUTS(cls, **kwargs):
+    def _build_schema(cls, node_id) -> io.Schema:
+        inputs, outputs = RvLoader_SmartLoader_LM_v2._compute_schema_parts()
+        return io.Schema(
+            node_id=node_id,
+            display_name="Smart Language Model Loader",
+            category=CATEGORY.MAIN.value + CATEGORY.LOADER.value,
+            description="Smart Language Model Loader - Template-first workflow with multi-backend support",
+            inputs=inputs,
+            outputs=outputs,
+        )
+
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return cls._build_schema("Smart Language Model Loader v2 [SmartLML]")
+
+    @classmethod
+    def validate_inputs(cls, **kwargs):
         # Allow template values even if not in dropdown (for portable workflows)
         return True
 
+    @classmethod
     def execute(
-        self,
+        cls,
         model_family,
         loading_method,
         template_name,
@@ -878,7 +896,7 @@ class RvLoader_SmartLoader_LM_v2:
                 @staticmethod
                 def tensor_to_pil(tensor):
                     # Convert ComfyUI image tensor to PIL Image
-                    from PIL import Image
+                    from PIL import Image #type: ignore
                     import numpy as np  # type: ignore
                     
                     if tensor is None:
@@ -989,7 +1007,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     image_paths = []
                     # Handle batch of images
@@ -1019,6 +1037,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_p=top_p,
                     top_k=top_k,
                     seed=seed,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1040,7 +1059,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     image_paths = []
                     # Handle batch of images
@@ -1070,6 +1089,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_p=top_p,
                     top_k=top_k,
                     seed=seed,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1091,7 +1111,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     image_paths = []
                     # Handle batch of images
@@ -1122,6 +1142,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_k=top_k,
                     seed=seed,
                     repetition_penalty=repetition_penalty,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1170,6 +1191,7 @@ class RvLoader_SmartLoader_LM_v2:
                     repetition_penalty=repetition_penalty,
                     frame_count=frame_count,
                     context_size=context_size,
+                    vision_task=task_name,
                 )
             
             # Parse detection JSON if present (only for transformers result)
@@ -1428,7 +1450,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     image_paths = []
                     # Handle batch of images
@@ -1458,6 +1480,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_p=top_p,
                     top_k=top_k,
                     seed=seed,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1479,7 +1502,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     image_paths = []
                     # Handle batch of images
@@ -1509,6 +1532,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_p=top_p,
                     top_k=top_k,
                     seed=seed,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1530,7 +1554,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     image_paths = []
                     # Handle batch of images
@@ -1561,6 +1585,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_k=top_k,
                     seed=seed,
                     repetition_penalty=repetition_penalty,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1582,7 +1607,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     image_paths = []
                     # Handle batch of images
@@ -1613,6 +1638,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_k=top_k,
                     seed=seed,
                     repetition_penalty=repetition_penalty,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1646,6 +1672,7 @@ class RvLoader_SmartLoader_LM_v2:
                     seed=seed,
                     repetition_penalty=repetition_penalty,
                     context_size=context_size,
+                    vision_task=task_name,
                 )
         
         elif model_family == "LLM (Text-Only)":
@@ -1858,7 +1885,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     log.debug(_LOG_PREFIX, f"  Converting input_image to temp files, shape: {input_image.shape}")
                     image_paths = []
@@ -1890,6 +1917,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_k=top_k,
                     seed=seed,
                     repetition_penalty=repetition_penalty,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1911,7 +1939,7 @@ class RvLoader_SmartLoader_LM_v2:
                 image_paths = None
                 if input_image is not None and not is_text_only_task:
                     import numpy as np  # type: ignore
-                    from PIL import Image as PILImage
+                    from PIL import Image as PILImage #type: ignore
                     
                     log.debug(_LOG_PREFIX, f"  Converting input_image to temp files, shape: {input_image.shape}")
                     image_paths = []
@@ -1943,6 +1971,7 @@ class RvLoader_SmartLoader_LM_v2:
                     top_k=top_k,
                     seed=seed,
                     repetition_penalty=repetition_penalty,
+                    vision_task=task_name,
                 )
                 
                 # Cleanup temp files
@@ -1974,6 +2003,7 @@ class RvLoader_SmartLoader_LM_v2:
                     seed=seed,
                     repetition_penalty=repetition_penalty,
                     frame_count=frame_count,
+                    vision_task=task_name,
                 )
                 data = {}
             else:
@@ -1999,6 +2029,7 @@ class RvLoader_SmartLoader_LM_v2:
                     repetition_penalty=repetition_penalty,
                     frame_count=frame_count,
                     context_size=context_size,
+                    vision_task=task_name,
                 )
         
         else:
@@ -2380,18 +2411,13 @@ class RvLoader_SmartLoader_LM_v2:
                 except Exception:
                     pass
         
-        return (output_image, result, data)
+        return io.NodeOutput(output_image, result, data)
 
-NODE_NAME = 'Smart Language Model Loader v2 [SmartLML]'
-NODE_NAME_COMPAT = 'Smart Language Model Loader v2 [Eclipse]'
-NODE_DESC = 'Smart Language Model Loader'
 
-NODE_CLASS_MAPPINGS = {
-    NODE_NAME: RvLoader_SmartLoader_LM_v2,
-    NODE_NAME_COMPAT: RvLoader_SmartLoader_LM_v2,  # backward compat
-}
-
-NODE_DISPLAY_NAME_MAPPINGS = {
-    NODE_NAME: NODE_DESC,
-    NODE_NAME_COMPAT: NODE_DESC,  # backward compat
-}
+# Backward compat: register with [Eclipse] suffix so old workflows load correctly
+class RvLoader_SmartLoader_LM_v2_Compat(RvLoader_SmartLoader_LM_v2):
+    @classmethod
+    def define_schema(cls) -> io.Schema:
+        return RvLoader_SmartLoader_LM_v2._build_schema(
+            "Smart Language Model Loader v2 [Eclipse]"
+        )

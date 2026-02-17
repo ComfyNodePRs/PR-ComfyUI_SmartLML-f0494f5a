@@ -10,9 +10,8 @@
 import { app, api } from './comfy/index.js';
 import {
     debounce,
-    isNodeVisible,
     canvasDirtyBatcher,
-    setupLazyInit
+    notifyVue
 } from './widget-performance-utils.js';
 
 const NODE_NAMES_V2 = [
@@ -571,38 +570,13 @@ async function discoverModels(forceRefresh = false) {
     }
 }
 
-// Helper function to show/hide widgets (matches v1 pattern)
+// Helper function to show/hide widgets
+// Frontend's isWidgetVisible() checks widget.hidden - no type changes needed
 function setWidgetVisible(node, widgetName, visible) {
     const widget = node.widgets?.find(w => w.name === widgetName);
     if (!widget) return;
-    
-    if (visible) {
-        if (widget.origType) {
-            widget.type = widget.origType;
-        } else if (widget.type === "converted-widget") {
-            // Fallback: infer original type from widget properties
-            // STRING widgets with multiline are "customtext", without are "text"
-            // COMBO widgets are "combo"
-            if (widget.options?.multiline === true || widget.inputEl?.tagName === "TEXTAREA") {
-                widget.type = "customtext";
-            } else if (widget.options?.values) {
-                widget.type = "combo";
-            } else {
-                // Default to text for simple string inputs
-                widget.type = "text";
-            }
-            widget.origType = widget.type;
-        }
-        delete widget.computeSize;
-        widget.hidden = false;
-    } else {
-        if (widget.type !== "converted-widget" && !widget.origType) {
-            widget.origType = widget.type;
-        }
-        widget.type = "converted-widget";
-        widget.computeSize = () => [0, -4];
-        widget.hidden = true;
-    }
+    widget.hidden = !visible;
+    if (widget.options) widget.options.hidden = !visible;
 }
 
 // Helper to set widget value (node-scoped, triggers callback if present)
@@ -626,14 +600,9 @@ function setWidgetValue(node, widgetName, value) {
 }
 
 // Widget visibility control
-function updateWidgetVisibility(node, loadingMethod, modelFamily, skipPerformanceChecks = false) {
+function updateWidgetVisibility(node, loadingMethod, modelFamily) {
     // Skip if node doesn't have ID yet (during initial creation)
     if (node.id === -1) return;
-    
-    // Performance: Skip if node is not visible
-    if (!skipPerformanceChecks && !isNodeVisible(node)) {
-        return;
-    }
     
     if (!node.widgets) return;
     
@@ -707,11 +676,13 @@ function updateWidgetVisibility(node, loadingMethod, modelFamily, skipPerformanc
     setWidgetVisible(node, "keep_model_loaded", !isAnyDocker);
     
     // Show/hide model source widgets
-    // All Docker backends: show model_source and related widgets (templates handle model selection)
+    // model_source always shown (even for Ollama - user needs it to switch to HuggingFace for new models)
+    // Ollama + Local: model_name hidden (Ollama uses its own registry via ollama_model field in template)
+    // Ollama + HuggingFace: repo_id shown (user can specify HF repo to import into Ollama)
     setWidgetVisible(node, "model_source", true);
     setWidgetVisible(node, "repo_id", isHuggingFace);
     setWidgetVisible(node, "local_path", false);  // Deprecated - always hidden, use model_name for local models
-    setWidgetVisible(node, "model_name", isLocal);
+    setWidgetVisible(node, "model_name", !isOllamaDocker && isLocal);
     
     // Show/hide mmproj source widgets (for GGUF and llama.cpp Docker)
     setWidgetVisible(node, "mmproj_url", needsMMProj && isMMProjHF);
@@ -781,6 +752,9 @@ function updateWidgetVisibility(node, loadingMethod, modelFamily, skipPerformanc
         // Qwen, Mistral, LLM: always show user_prompt (when text not connected)
         setWidgetVisible(node, "user_prompt", true);
     }
+    
+    // Notify Vue renderer of visibility changes
+    notifyVue(node);
     
     // Smart resize using requestAnimationFrame for better performance
     requestAnimationFrame(() => {
@@ -1156,8 +1130,8 @@ app.registerExtension({
             };
             
             // Function to update all visibility
-            const updateVisibility = (method, family, skipPerformanceChecks = false) => {
-                updateWidgetVisibility(node, method, family, skipPerformanceChecks);
+            const updateVisibility = (method, family) => {
+                updateWidgetVisibility(node, method, family);
             };
             
             // Create debounced version to prevent rapid-fire updates
@@ -1189,7 +1163,8 @@ app.registerExtension({
                 if (!sourceNode) return;
                 
                 // Check if it's the Advanced Options node
-                if (sourceNode.type !== "Pipe Out LM Advanced Options [Eclipse]") return;
+                if (sourceNode.type !== "Pipe Out LM Advanced Options [SmartLML]" &&
+                    sourceNode.type !== "Pipe Out LM Advanced Options [Eclipse]") return;
                 
                 // Find the model_type widget
                 const modelTypeWidget = sourceNode.widgets?.find(w => w.name === "model_type");
@@ -1872,7 +1847,7 @@ app.registerExtension({
                     
                     // Run visibility first
                     if (loadingMethodWidget && modelFamilyWidget) {
-                        updateVisibility(loadingMethodWidget.value, modelFamilyWidget.value, true);
+                        updateVisibility(loadingMethodWidget.value, modelFamilyWidget.value);
                     }
                     
                     // Then run async operations without blocking
@@ -1886,23 +1861,7 @@ app.registerExtension({
                 }
             }, 0);
             
-            // Lazy init for when node becomes visible - refresh dropdowns only
-            // NOTE: Visibility is already configured at load time with skipPerformanceChecks=true
-            // This only refreshes dropdown contents when node scrolls into view
-            setupLazyInit(node, async function() {
-                // Load templates first (unfiltered)
-                await updateTemplateDropdown();
-                
-                // Update method dropdown based on current family
-                await updateMethodDropdown(modelFamilyWidget.value);
-                
-                // Update quantization options
-                updateQuantizationOptions(loadingMethodWidget.value);
-                
-                // Populate multi-task dropdowns from presets
-                const family = modelFamilyWidget.value;
-                await populateFollowups(family);
-            });
+
             
             // Hook into onConnectionsChange to detect when text input is connected/disconnected
             const onConnectionsChange = node.onConnectionsChange;
@@ -1956,8 +1915,7 @@ app.registerExtension({
                         }
                     } else {
                         // No template - update visibility and filter task dropdowns
-                        // Use skipPerformanceChecks=true to ensure visibility runs even if node is outside viewport
-                        updateVisibility(loadingMethodWidget.value, modelFamilyWidget.value, true);
+                        updateVisibility(loadingMethodWidget.value, modelFamilyWidget.value);
 
                         // Keep user_prompt value - user may have custom instructions
                         // (prompt is only cleared when text input is connected)
@@ -2119,10 +2077,75 @@ app.registerExtension({
                 // // // console.log(`[SmartLM] Template cache refreshed for future widget interactions`);
             }, 1500); // 1.5 second debounce
         });
-        // Hook into the graphToPrompt to handle seed values
+        // Hook into the graphToPrompt to handle seed values and download confirmation
         const originalGraphToPrompt = app.graphToPrompt;
         app.graphToPrompt = async function() {
-            // Call the original graphToPrompt first
+            // PRE-QUEUE: Check if any SmartLML nodes need model downloads
+            // Show confirmation dialog for initial downloads only (retries happen automatically)
+            const allNodes = app.graph?._nodes || [];
+            const smartLMNodes = allNodes.filter(n => 
+                NODE_NAMES.includes(n.type) && n.mode !== 2 && n.mode !== 4 // Not muted/bypassed
+            );
+            
+            if (smartLMNodes.length > 0) {
+                const modelsToDownload = [];
+                
+                for (const node of smartLMNodes) {
+                    const getW = (name) => node.widgets?.find(w => w.name === name)?.value;
+                    const modelSource = getW("model_source") || "Local";
+                    const loadingMethod = getW("loading_method") || "";
+                    
+                    // Skip Ollama Docker - it pulls models via its own registry
+                    if (loadingMethod === "Ollama (Docker)") continue;
+                    
+                    // Only check HuggingFace source - Local models already exist
+                    if (modelSource !== "HuggingFace") continue;
+                    
+                    const templateName = getW("template_name") || "";
+                    const repoId = getW("repo_id") || "";
+                    const modelName = getW("model_name") || "";
+                    
+                    // Skip if no repo_id specified (nothing to download)
+                    if (!repoId && (!templateName || templateName === "None")) continue;
+                    
+                    try {
+                        const response = await fetch('/smartlml/smartlm_v2/check_model_exists', {
+                            method: 'POST',
+                            headers: { 'Content-Type': 'application/json' },
+                            body: JSON.stringify({
+                                template_name: templateName,
+                                model_source: modelSource,
+                                repo_id: repoId,
+                                model_name: modelName
+                            })
+                        });
+                        
+                        if (response.ok) {
+                            const result = await response.json();
+                            if (result.needs_download) {
+                                modelsToDownload.push(result.model_info || repoId || templateName);
+                            }
+                        }
+                    } catch (e) {
+                        // Endpoint error - don't block queueing, let backend handle it
+                        console.warn("[SmartLML] Could not check model existence:", e);
+                    }
+                }
+                
+                // Show confirmation dialog if any models need downloading
+                if (modelsToDownload.length > 0) {
+                    const modelList = modelsToDownload.map(m => `  • ${m}`).join('\n');
+                    const message = modelsToDownload.length === 1
+                        ? `The following model is not downloaded yet:\n\n${modelList}\n\nDo you want to download it now?\n(This may take a while depending on the model size)`
+                        : `The following models are not downloaded yet:\n\n${modelList}\n\nDo you want to download them now?\n(This may take a while depending on the model sizes)`;
+                    
+                    if (!confirm(message)) {
+                        throw new Error("Download cancelled by user");
+                    }
+                }
+            }
+            
+            // Call the original graphToPrompt
             const result = await originalGraphToPrompt.apply(this, arguments);
             
             if (!result || !result.output) return result;

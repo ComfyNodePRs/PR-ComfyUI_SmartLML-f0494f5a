@@ -1,15 +1,3 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # smartlm_gguf.py - Unified GGUF Backend (llama-cpp-python)
 #
 # Handles all GGUF format models:
@@ -169,7 +157,7 @@ def clear_gguf_state_between_tasks(smart_lm_instance):
 def generate_gguf(smart_lm_instance, model_type: str, image: Any, prompt: str,
                   max_tokens: int, temperature: float, top_p: float, top_k: int,
                   seed: int, repetition_penalty: float, frame_count: int = 8,
-                  llm_mode: str = None):
+                  llm_mode: str = None, vision_task: str = None):
     # Unified GGUF generator.
     #
     # Args:
@@ -185,13 +173,14 @@ def generate_gguf(smart_lm_instance, model_type: str, image: Any, prompt: str,
     #     repetition_penalty: Repetition penalty
     #     frame_count: Max frames for video (vision only)
     #     llm_mode: LLM mode key for few-shot examples (e.g., "tags_to_natural_language")
+    #     vision_task: Task name for vision few-shot examples (e.g., "Detailed Description")
     #
     # Returns:
     #     Generated text string
     if model_type == "vision": 
         return _generate_gguf_vision(smart_lm_instance, image, prompt, max_tokens, 
                                      temperature, top_p, top_k, seed, 
-                                     repetition_penalty, frame_count)
+                                     repetition_penalty, frame_count, vision_task)
     else:
         return _generate_gguf_text(smart_lm_instance, prompt, max_tokens, 
                                    temperature, top_p, top_k, seed, 
@@ -200,7 +189,8 @@ def generate_gguf(smart_lm_instance, model_type: str, image: Any, prompt: str,
 
 def _generate_gguf_vision(smart_lm_instance, image: Any, prompt: str, max_tokens: int,
                           temperature: float, top_p: float, top_k: int, seed: Optional[int],
-                          repetition_penalty: float = 1.0, frame_count: int = 8) -> str:
+                          repetition_penalty: float = 1.0, frame_count: int = 8,
+                          vision_task: str = None) -> str:
     # Generate with vision GGUF model using llama-cpp-python.
     #
     # Handles:
@@ -236,6 +226,17 @@ def _generate_gguf_vision(smart_lm_instance, image: Any, prompt: str, max_tokens
     # For vision GGUF models (LLaVA, etc.), instruction must be in user message
     # System messages are not well supported by these models
     messages: list[dict[str, Any]] = []
+    
+    # Inject vision few-shot examples if available (text-only examples to guide output style)
+    if vision_task:
+        try:
+            from .smartlm_templates import get_vision_few_shot_messages
+            few_shot = get_vision_few_shot_messages(vision_task)
+            if few_shot:
+                messages.extend(few_shot)
+                log.debug(_LOG_PREFIX, f"  Added {len(few_shot)} vision few-shot messages for task '{vision_task}'")
+        except Exception as e:
+            log.warning(_LOG_PREFIX, f"Failed to load vision few-shot for GGUF: {e}")
     
     # Build the full prompt text: instruction + optional user message
     full_prompt = instruction

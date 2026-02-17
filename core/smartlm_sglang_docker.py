@@ -645,7 +645,16 @@ def start_sglang_container(
                     return existing_name
                 else:
                     log.warning(_LOG_PREFIX, "Container restarted but SGLang not ready, will recreate")
-                    remove_sglang_container(existing_name)
+                    if not remove_sglang_container(existing_name):
+                        log.warning(_LOG_PREFIX, f"Failed to remove container {existing_name}, retrying...")
+                        import time
+                        time.sleep(2)
+                        if not remove_sglang_container(existing_name) and is_container_exists(existing_name):
+                            log.error(_LOG_PREFIX,
+                                f"Cannot remove stale container '{existing_name}'.\n"
+                                f"Please run manually: docker rm -f {existing_name}\n"
+                                f"If that fails, try: docker system prune or restart Docker daemon")
+                            return None
     
     # Check if container with same name exists but wasn't tracked (e.g., config was cleared)
     # This prevents "container name already in use" errors
@@ -681,7 +690,16 @@ def start_sglang_container(
             
             # Failed to restart, remove and recreate
             log.warning(_LOG_PREFIX, "Failed to restart container, will recreate")
-            remove_sglang_container(container_name)
+            if not remove_sglang_container(container_name):
+                log.warning(_LOG_PREFIX, f"Failed to remove container {container_name}, retrying...")
+                import time
+                time.sleep(2)
+                if not remove_sglang_container(container_name) and is_container_exists(container_name):
+                    log.error(_LOG_PREFIX,
+                        f"Cannot remove stale container '{container_name}'.\n"
+                        f"Please run manually: docker rm -f {container_name}\n"
+                        f"If that fails, try: docker system prune or restart Docker daemon")
+                    return None
     
     # Stop any existing SGLang containers (single model at a time for VRAM)
     stop_sglang_container()
@@ -1029,6 +1047,7 @@ def generate_sglang(
     llm_mode: str = None,
     instruction_template: str = "",
     repetition_penalty: float = 1.0,
+    vision_task: str = None,
     **kwargs
 ) -> str:
     # Generate text using SGLang API (OpenAI-compatible).
@@ -1092,6 +1111,13 @@ def generate_sglang(
         
         if system_prompt:
             messages.append({"role": "system", "content": system_prompt})
+        
+        # Inject text-only few-shot examples to guide output style (no prefixes, uncensored)
+        if vision_task:
+            from .smartlm_templates import get_vision_few_shot_messages
+            few_shot = get_vision_few_shot_messages(vision_task)
+            if few_shot:
+                messages.extend(few_shot)
         
         content = image_data.copy()
         if user_message:

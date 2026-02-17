@@ -1,15 +1,3 @@
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
-
 # Unified Transformers Loading Module
 #
 # This module consolidates all HuggingFace Transformers model loading functions
@@ -99,7 +87,7 @@ def florence_machine_key_to_display(mk: str) -> str:
 import re
 import numpy as np  # type: ignore
 from typing import Tuple, List
-from PIL import Image, ImageDraw, ImageFont
+from PIL import Image, ImageDraw, ImageFont #type: ignore
 
 
 def nms_filter(bboxes: List[List[float]], labels: List[str], iou_threshold: float = 0.5, containment_threshold: float = 0.7) -> Tuple[List[List[float]], List[str]]:
@@ -511,12 +499,18 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
         log.debug(_LOG_PREFIX, f"  Vision model text-only task with llm_mode '{llm_mode}', building few-shot prompt")
         prompt = _build_few_shot_prompt(llm_mode, prompt)
     
+    # Get vision_task for few-shot injection on vision tasks with images
+    vision_task = kwargs.get("vision_task")
+    
     if model_family == "Mistral3":
         return _generate_mistral3(smart_lm_instance, image, prompt, max_tokens, temperature,
                                   top_p, top_k, num_beams, do_sample, seed, repetition_penalty,
-                                  context_size=context_size)
+                                  context_size=context_size, vision_task=vision_task)
     elif model_family in ("QwenVL", "Qwen"):
         frame_count = kwargs.get("frame_count", 8)
+        # QwenVL doesn't use system role - inject few-shot as text in prompt
+        if image is not None and vision_task:
+            prompt = _build_few_shot_prompt(vision_task, prompt)
         return _generate_qwenvl(smart_lm_instance, image, prompt, max_tokens, temperature,
                                 top_p, top_k, num_beams, do_sample, seed, repetition_penalty, frame_count,
                                 context_size=context_size)
@@ -547,6 +541,10 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
             str(actual_model_type).lower() in ('mllama', 'modeltype.mllama')
         )
         
+        # LLaVA/Mllama: inject few-shot as text in prompt (no system role support)
+        if image is not None and vision_task:
+            prompt = _build_few_shot_prompt(vision_task, prompt)
+        
         if is_mllama:
             log.debug(_LOG_PREFIX, "  Routing to _generate_mllama (Llama 3.2 Vision)")
             return _generate_mllama(smart_lm_instance, image, prompt, max_tokens, temperature,
@@ -557,6 +555,9 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
                                top_p, top_k, num_beams, do_sample, seed, repetition_penalty,
                                context_size=context_size)
     elif model_family == "Mllama" or model_family == "Llama-Vision":
+        # Inject few-shot as text in prompt (no system role support)
+        if image is not None and vision_task:
+            prompt = _build_few_shot_prompt(vision_task, prompt)
         return _generate_mllama(smart_lm_instance, image, prompt, max_tokens, temperature,
                                 top_p, top_k, num_beams, do_sample, seed, repetition_penalty,
                                 context_size=context_size)
@@ -571,7 +572,7 @@ def generate_transformers(smart_lm_instance, model_family: str, image: Any, prom
 def _generate_mistral3(smart_lm_instance, image: Any, prompt: str, max_tokens: int, 
                        temperature: float, top_p: float, top_k: int, num_beams: int, 
                        do_sample: bool, seed: Optional[int], repetition_penalty: float = 1.0,
-                       context_size: Optional[int] = None) -> Tuple[str, dict]:
+                       context_size: Optional[int] = None, vision_task: str = None) -> Tuple[str, dict]:
     # Generate with Mistral3 vision model using Transformers.
     #
     # This function uses HuggingFace Transformers for local inference.
@@ -638,7 +639,7 @@ def _generate_mistral3(smart_lm_instance, image: Any, prompt: str, max_tokens: i
         if image.shape[0] in [1, 3, 4]:  # Channel first
             image = image.permute(1, 2, 0)
         image_np = (image.cpu().numpy() * 255).astype('uint8')
-        from PIL import Image as PILImage
+        from PIL import Image as PILImage #type: ignore
         image_pil = PILImage.fromarray(image_np)
     else:
         image_pil = image
@@ -656,6 +657,13 @@ def _generate_mistral3(smart_lm_instance, image: Any, prompt: str, max_tokens: i
             "role": "system",
             "content": system_prompt
         })
+    
+    # Inject text-only few-shot examples to guide output style (no prefixes, uncensored)
+    if image_pil and vision_task:
+        from .smartlm_templates import get_vision_few_shot_messages
+        few_shot = get_vision_few_shot_messages(vision_task)
+        if few_shot:
+            messages.extend(few_shot)
     
     # Add user message with image
     # If user_message is empty, just include the image (system prompt has full instruction)
@@ -1471,7 +1479,7 @@ def _generate_llava(smart_lm_instance, image: Any, prompt: str, max_tokens: int,
             pil_image = image
         elif isinstance(image, torch.Tensor):
             import numpy as np  # type: ignore
-            from PIL import Image
+            from PIL import Image #type: ignore
             if image.dim() == 4:
                 image = image[0]
             if image.dim() == 3:
@@ -1633,7 +1641,7 @@ def _generate_mllama(smart_lm_instance, image: Any, prompt: str, max_tokens: int
             pil_image = image
         elif isinstance(image, torch.Tensor):
             import numpy as np  # type: ignore
-            from PIL import Image
+            from PIL import Image #type: ignore
             if image.dim() == 4:
                 image = image[0]
             if image.dim() == 3:

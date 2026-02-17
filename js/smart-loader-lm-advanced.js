@@ -1,8 +1,8 @@
 import { app } from './comfy/index.js';
 import {
     debounce,
-    isNodeVisible,
-    canvasDirtyBatcher
+    canvasDirtyBatcher,
+    notifyVue
 } from './widget-performance-utils.js';
 
 // Default parameter values for each model type
@@ -189,32 +189,12 @@ app.registerExtension({
                 };
                 
                 // Helper to set widget visibility
+                // Frontend's isWidgetVisible() checks widget.hidden - no type changes needed
                 const setWidgetVisible = (name, visible) => {
                     const widget = getWidget(name);
                     if (!widget) return;
-                    
-                    if (visible) {
-                        // Show widget - restore original type
-                        if (widget.origType) {
-                            widget.type = widget.origType;
-                            // Don't delete origType - keep it in case we hide again later
-                        } else if (widget.type === "converted-widget") {
-                            // Widget is hidden but origType wasn't saved - this shouldn't happen
-                            // Default to restoring based on widget name patterns
-                            widget.type = widget.name.includes("temperature") || widget.name.includes("top_p") || widget.name.includes("repetition_penalty") ? "number" : widget.type;
-                            widget.origType = widget.type;
-                        }
-                        delete widget.computeSize;
-                        widget.hidden = false; // Make sure widget is visible
-                    } else {
-                        // Hide widget - save original type first
-                        if (widget.type !== "converted-widget" && !widget.origType) {
-                            widget.origType = widget.type;
-                        }
-                        widget.type = "converted-widget";
-                        widget.computeSize = () => [0, -4];
-                        widget.hidden = true; // Hide widget from rendering
-                    }
+                    widget.hidden = !visible;
+                    if (widget.options) widget.options.hidden = !visible;
                 };
                 
                 // Apply default parameters from config
@@ -234,12 +214,7 @@ app.registerExtension({
                 };
                 
                 // Update visibility based on model type
-                const updateVisibility = (skipPerformanceChecks = false) => {
-                    // Performance: Skip if node is not visible
-                    if (!skipPerformanceChecks && !isNodeVisible(this)) {
-                        return;
-                    }
-                    
+                const updateVisibility = () => {
                     const modelTypeWidget = getWidget("model_type");
                     if (!modelTypeWidget) return;
                     
@@ -256,6 +231,9 @@ app.registerExtension({
                     
                     // Always show model_type itself
                     setWidgetVisible("model_type", true);
+                    
+                    // Notify Vue renderer of visibility changes
+                    notifyVue(this);
                     
                     // Smart resize using requestAnimationFrame for better performance
                     requestAnimationFrame(() => {
@@ -361,11 +339,8 @@ app.registerExtension({
                 if (!this._SmartLML_initialized) {
                     this._SmartLML_initialized = true;
                     // Critical: Run this synchronously before any widget callbacks can fire
-                    updateVisibility(true);
+                    updateVisibility();
                 }
-                
-                // NOTE: setupLazyInit removed - state is already set, no need to recalculate on redraw
-                // Widget visibility persists in memory and onConfigure handles workflow loads
                 
                 // Hook into model_type widget callback
                 const modelTypeWidget = getWidget("model_type");

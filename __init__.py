@@ -1,21 +1,5 @@
 # ComfyUI_SmartLML Extension Loader
-#
-# Smart Language Model Loader - Unified vision-language AI with QwenVL, Mistral,
-# Florence-2 via Transformers, Docker (vLLM/SGLang/Ollama/llama.cpp), and GGUF backends.
-#
-# Author: r-vage
-#
-# Licensed under the Apache License, Version 2.0 (the "License");
-# you may not use this file except in compliance with the License.
-# You may obtain a copy of the License at
-#
-#     http://www.apache.org/licenses/LICENSE-2.0
-#
-# Unless required by applicable law or agreed to in writing, software
-# distributed under the License is distributed on an "AS IS" BASIS,
-# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-# See the License for the specific language governing permissions and
-# limitations under the License.
+# Initializes and loads all custom nodes for ComfyUI_SmartLML using the ComfyUI V3 extension API.
 WEB_DIRECTORY = "./js"
 
 import importlib.util
@@ -24,11 +8,6 @@ import json
 import __main__
 from .core import version
 from .core.logger import log, cstr
-
-from typing import Any, Dict, Type
-
-NODE_CLASS_MAPPINGS: Dict[str, Type[Any]] = {}
-NODE_DISPLAY_NAME_MAPPINGS: Dict[str, str] = {}
 
 log.msg("", f"Version: {version}")
 
@@ -175,20 +154,6 @@ else:
         except Exception as e:
             log.warning("", f"Could not reset _force_update flag: {e}")
 
-# Load node modules from py/ folder
-py = get_ext_dir("py")
-files = os.listdir(py)
-for file in files:
-    if not file.endswith(".py"):
-        continue
-    name = os.path.splitext(file)[0]
-    imported_module = importlib.import_module(f".py.{name}", __name__)
-    try:
-        NODE_CLASS_MAPPINGS = {**NODE_CLASS_MAPPINGS, **imported_module.NODE_CLASS_MAPPINGS}
-        NODE_DISPLAY_NAME_MAPPINGS = {**NODE_DISPLAY_NAME_MAPPINGS, **imported_module.NODE_DISPLAY_NAME_MAPPINGS}
-    except Exception:
-        pass
-
 # Initialize server endpoints
 try:
     from .core.server_endpoints import initialize_endpoints
@@ -196,4 +161,20 @@ try:
 except Exception as e:
     log.warning("", f"Failed to initialize server endpoints: {e}")
 
-__all__ = ["NODE_CLASS_MAPPINGS", "NODE_DISPLAY_NAME_MAPPINGS"]
+# V3 Extension Registration
+# Import node classes directly (V3 uses comfy_entrypoint instead of NODE_CLASS_MAPPINGS)
+from comfy_api.latest import ComfyExtension, io #type: ignore
+from .py.RvLoader_SmartLML import RvLoader_SmartLoader_LM_v2, RvLoader_SmartLoader_LM_v2_Compat
+from .py.RvPipe_Out_LM_AdvancedOptions import RvPipe_Out_smartlml_AdvancedOptions, RvPipe_Out_smartlml_AdvancedOptions_Compat
+
+class SmartLMLExtension(ComfyExtension):
+    async def get_node_list(self) -> list[type[io.ComfyNode]]:
+        return [
+            RvLoader_SmartLoader_LM_v2,
+            RvLoader_SmartLoader_LM_v2_Compat,
+            RvPipe_Out_smartlml_AdvancedOptions,
+            RvPipe_Out_smartlml_AdvancedOptions_Compat,
+        ]
+
+async def comfy_entrypoint() -> SmartLMLExtension:
+    return SmartLMLExtension()
