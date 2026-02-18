@@ -5,7 +5,8 @@
     "llm_models_path": "Relative path from ComfyUI models folder (e.g., 'LLM'). Used for Python file scanning.",
     "llm_models_absolute_path": "REQUIRED FOR DOCKER: Full absolute path to LLM models folder. Docker containers need the complete path for volume mounts.",
     "retry_download_attempts": "Number of times to retry download if hash verification fails (0 to disable auto-retry)",
-    "hf_token": "Optional HuggingFace token for faster downloads. Get one at huggingface.co/settings/tokens. Leave empty to skip."
+    "hf_token": "Optional HuggingFace token for faster downloads. Get one at huggingface.co/settings/tokens. Leave empty to skip.",
+    "few_shot_training_file": "Name of the few-shot training JSON file to load from templates/config/. Swap between variants like 'llm_few_shot_training.json' (NSFW) or 'llm_few_shot_training_sfw.json' (SFW)."
   },
   "_force_update": true,
   "dev_mode": false,
@@ -13,5 +14,6 @@
   "llm_models_path": "LLM",
   "llm_models_absolute_path": "",
   "retry_download_attempts": 2,
-  "hf_token": ""
+  "hf_token": "",
+  "few_shot_training_file": "llm_few_shot_training.json"
 }
