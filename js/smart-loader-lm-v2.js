@@ -1677,7 +1677,9 @@ app.registerExtension({
             node._SmartLML_cachedInputSeed = null;
             node._SmartLML_cachedResolvedSeed = null;
             
-            // Find the seed widget and remove control_after_generate
+            // Find the seed widget (control_after_generate was removed from schema
+            // to prevent caching issues - ComfyUI's cache signature includes ALL
+            // prompt keys, and the companion widget could serialize inconsistently)
             let seedWidget = null;
             let controlAfterGenerateIndex = -1;
             for (const [i, widget] of this.widgets.entries()) {
@@ -1691,7 +1693,7 @@ app.registerExtension({
                 }
             }
             
-            // Remove control_after_generate after the loop to avoid index issues
+            // Remove control_after_generate if present (backward compat with old schema)
             if (controlAfterGenerateIndex >= 0) {
                 this.widgets.splice(controlAfterGenerateIndex, 1);
             }

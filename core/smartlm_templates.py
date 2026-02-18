@@ -1114,8 +1114,29 @@ def get_prompt_config_path() -> Path:
 
 
 def get_llm_few_shot_config_path() -> Path:
-    # Get path to LLM few-shot config file (always from repo config folder)
-    return REPO_CONFIG_DIR / "llm_few_shot_training.json"
+    # Get path to LLM few-shot config file.
+    # Reads the filename from smartlml_config.json "few_shot_training_file" key.
+    # Falls back to "llm_few_shot_training.json" if not set or invalid.
+    default_name = "llm_few_shot_training.json"
+    configured_name = get_config_value("few_shot_training_file", default_name)
+    
+    # Sanitize: strip path separators to prevent path traversal
+    if not configured_name or not isinstance(configured_name, str):
+        configured_name = default_name
+    configured_name = configured_name.strip()
+    safe_name = Path(configured_name).name  # strip any directory components
+    
+    # Must end with .json
+    if not safe_name.endswith(".json"):
+        log.warning(_LOG_PREFIX, f"Invalid few-shot file name '{safe_name}', must end with .json. Using default.")
+        safe_name = default_name
+    
+    target = REPO_CONFIG_DIR / safe_name
+    if not target.exists():
+        log.warning(_LOG_PREFIX, f"Few-shot file '{safe_name}' not found in {REPO_CONFIG_DIR}, falling back to default")
+        target = REPO_CONFIG_DIR / default_name
+    
+    return target
 
 
 def load_prompt_configs():

@@ -283,7 +283,7 @@ class RvLoader_SmartLoader_LM_v2(io.ComfyNode):
             io.Int.Input("max_tokens", default=2048, min=128, max=16384, step=128, tooltip="Maximum output tokens (2k=short, 4k=detailed, 8k+=very detailed/multi-task)"),
             io.Boolean.Input("memory_cleanup", default=True, tooltip="Clear unused memory before loading"),
             io.Boolean.Input("keep_model_loaded", default=False, tooltip="Keep model in VRAM"),
-            io.Int.Input("seed", default=0, min=-3, max=2**64 - 1, control_after_generate=True, tooltip="Random seed"),
+            io.Int.Input("seed", default=0, min=-3, max=2**64 - 1, tooltip="Random seed"),
             # Optional inputs
             io.Image.Input("images", optional=True),
             io.String.Input("text", force_input=True, optional=True, tooltip="Text input (overrides widgets)"),
